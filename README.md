@@ -180,7 +180,7 @@ pm config                                        # show current config
 pm config get server.ingestUrl                   # read a value
 pm config set server.ingestUrl https://...       # change server URL
 pm config set server.enrollmentToken abc123      # change token
-pm config set deviceLabel "Child's MacBook"      # change device name
+pm config set deviceLabel "Laptop MacBook"      # change device name
 ```
 
 ### Update
