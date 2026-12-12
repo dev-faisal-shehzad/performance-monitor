@@ -1,6 +1,6 @@
 {
-  "deviceId": "child-macbook-01",
-  "deviceLabel": "Child's MacBook",
+  "deviceId": "Laptop-1",
+  "deviceLabel": "laptop-1",
   "server": {
     "ingestUrl": "https://your-server.example.com/api/v1/ingest",
     "assetUploadUrl": "https://your-server.example.com/api/v1/assets",

@@ -328,8 +328,8 @@ Key settings in `config.json` (see `config.example.json` for all options):
 
 ```json
 {
-  "deviceId": "child-macbook",
-  "deviceLabel": "Child's MacBook",
+  "deviceId": "laptop-1",
+  "deviceLabel": "laptop-1",
   "server": {
     "ingestUrl": "https://your-server.vercel.app/api/v1/ingest",
     "enrollmentToken": "your-token"
