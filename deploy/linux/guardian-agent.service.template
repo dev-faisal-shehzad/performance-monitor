@@ -1,0 +1,16 @@
+[Unit]
+Description=Guardian parental-monitoring agent
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory={{PROJECT_DIR}}
+ExecStart={{NODE}} {{PROJECT_DIR}}/src/index.js
+Restart=always
+RestartSec=10
+# active-win / screenshots need the user's graphical session:
+Environment=DISPLAY=:0
+
+[Install]
+WantedBy=default.target

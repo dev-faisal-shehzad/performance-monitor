@@ -1,0 +1,214 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Performance Monitor</title>
+<link rel="stylesheet" href="/style.css" />
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <div class="top-left">
+      <a href="/" class="brand"><span id="brand"></span> Performance Monitor</a>
+      <nav class="pagenav">
+        <a href="/" class="active">Overview</a>
+        <a href="/screenshots">Cap</a>
+        <a href="/text">Text</a>
+        <a href="/information">Activity</a>
+        <a href="/machines">Machines</a>
+      </nav>
+    </div>
+    <button class="theme" id="theme" type="button" aria-label="Change theme"></button>
+  </div>
+
+
+  <div id="permbanner"></div>
+  <div id="hero"></div>
+
+<div class="sec"><h2>Device health</h2><span class="hint" id="sysHint"></span></div>
+  <div id="system"></div>
+</div>
+
+<script src="/common.js"></script>
+<script>
+document.getElementById("brand").innerHTML = BRAND_SVG;
+
+let devices = [];
+let selected = getDevice(); // shared across pages; "all" or a device_id
+
+/* ---- Machines panel (multiple machines in one system) ---- */
+function statusColor(iso) {
+  const min = iso ? (Date.now() - new Date(iso)) / 60000 : Infinity;
+  if (min > 90) return "var(--high)";
+  if (min > 20) return "var(--warn)";
+  return "var(--ok)";
+}
+function renderMachines() {
+  const el = document.getElementById("machines");
+  if (!el) {
+    // machines panel removed from this page — still set selected device
+    if (selected === "all" || !devices.some(d => d.device_id === selected)) {
+      if (devices.length) { selected = devices[0].device_id; setDevice(selected); }
+    }
+    return;
+  }
+  const hint = document.getElementById("machHint");
+  if (hint) hint.textContent = devices.length
+    ? devices.length + (devices.length === 1 ? " machine" : " machines") : "";
+  if (!devices.length) {
+    el.innerHTML = '<div class="empty">No machines yet. Install the agent and point it at this receiver.</div>';
+    return;
+  }
+  // Default selection = most-recently-seen machine.
+  if (selected === "all" || !devices.some(d => d.device_id === selected)) {
+    selected = devices[0].device_id; setDevice(selected);
+  }
+  el.innerHTML = devices.map(d => {
+    const name = d.label || d.device_id;
+    const last = d.last_event || d.last_seen;
+    return `<button class="machine ${d.device_id === selected ? "sel" : ""}" data-id="${esc(d.device_id)}" type="button">
+      <span class="mdot" style="background:${statusColor(last)}"></span>
+      <span class="mmain">
+        <div class="mname">${esc(name)}</div>
+        <div class="msub">${esc(d.platform || "device")} · ${d.events || 0} events · ${ago(last)}</div>
+      </span>
+    </button>`;
+  }).join("");
+  el.querySelectorAll(".machine").forEach(b =>
+    b.onclick = () => { selected = b.dataset.id; setDevice(selected); renderMachines(); load(); });
+}
+
+/* ---- device verdict (the hero), for the selected machine ---- */
+function verdict({ perm, sys, lastSeen }) {
+  const permBad = perm?.payload?.results?.some(r => r.status === "denied" || r.status === "partial");
+  const pressure = sys?.payload?.pressure?.level;
+  const staleMin = lastSeen ? (Date.now() - new Date(lastSeen)) / 60000 : Infinity;
+  if (permBad || pressure === "high" || staleMin > 90) return { word: "Needs attention", cls: "s-high", color: "var(--high)" };
+  if (pressure === "elevated" || staleMin > 20) return { word: "Keeping watch", cls: "s-warn", color: "var(--warn)" };
+  return { word: "All quiet", cls: "s-ok", color: "var(--ok)" };
+}
+function hchip(lab, val, color) {
+  return `<span class="hchip"><span class="d" style="background:${color}"></span><span class="lab">${esc(lab)}</span> <span class="val num">${esc(val)}</span></span>`;
+}
+function renderHero(events) {
+  const dev = devices.find(d => d.device_id === selected);
+  if (!dev) { document.getElementById("hero").innerHTML = ""; return; }
+  const sys = events.find(e => e.type === "system_stats");
+  const perm = events.find(e => e.type === "permission_check");
+  const v = verdict({ perm, sys, lastSeen: dev.last_event || dev.last_seen });
+  const chips = [];
+  if (sys) {
+    const p = sys.payload;
+    chips.push(hchip("CPU", Math.round(p.load?.currentLoad||0) + "%", p.load?.currentLoad >= 85 ? "var(--high)" : p.load?.currentLoad >= 70 ? "var(--warn)" : "var(--ok)"));
+    chips.push(hchip("RAM", Math.round(p.mem?.usedPct||0) + "%", p.mem?.usedPct >= 90 ? "var(--high)" : p.mem?.usedPct >= 80 ? "var(--warn)" : "var(--ok)"));
+  }
+  chips.push(hchip("Events", dev.events || 0, "var(--brand)"));
+  document.getElementById("hero").innerHTML = `
+    <div class="hero">
+      <span class="pulse" style="background:${v.color};color:${v.color}"></span>
+      <div class="hero-main">
+        <div class="hero-eyebrow">System health · <b>${esc(dev.label || dev.device_id)}</b></div>
+        <div class="hero-status"><h1 class="${v.cls}">${v.word}</h1></div>
+        <div class="hero-sub">Last activity ${ago(dev.last_event || dev.last_seen)} · ${devices.length} machine${devices.length===1?'':'s'} in this system</div>
+      </div>
+      <div class="hero-chips">${chips.join("")}</div>
+    </div>`;
+}
+
+function renderPermBanner(events) {
+  const el = document.getElementById("permbanner");
+  const e = events.find(x => x.type === "permission_check");
+  const bad = (e?.payload?.results || []).filter(r => r.status === "denied" || r.status === "partial");
+  if (!bad.length) { el.innerHTML = ""; return; }
+  const nodePath = e.payload?.nodePath || "";
+  const urls = bad.map(r => r.settingsUrl).filter(Boolean);
+  el.innerHTML = `<div class="alert">
+    <b>Permission needed</b> — some activity isn't being captured on this machine yet.
+    <ul>${bad.map(r => `<li>${esc(r.label)}: ${esc(r.detail)}</li>`).join("")}</ul>
+    <div class="grantrow">
+      <button class="grantbtn" id="grantBtn" type="button">Grant permissions</button>
+      ${nodePath ? `<code id="npath">${esc(nodePath)}</code>
+        <button class="copyb" id="copyPath" type="button">Copy path</button>` : ""}
+    </div>
+    <div class="granthint">macOS won't let a click flip these switches — this copies the path and
+      opens the panes, then you switch them on there. On the child's Mac you can run
+      <code>npm run grant</code> to do the same from the terminal. (Windows needs no permission.)</div>
+  </div>`;
+  const copyPath = () => { if (nodePath) navigator.clipboard?.writeText(nodePath); };
+  const openPane = (url) => {
+    const a = document.createElement("a"); a.href = url; a.style.display = "none";
+    document.body.appendChild(a); a.click(); a.remove();
+  };
+  const gb = document.getElementById("grantBtn");
+  gb.onclick = () => {
+    copyPath();
+    urls.forEach((u, i) => setTimeout(() => openPane(u), i * 400));
+    gb.textContent = "Path copied · opening settings…";
+    setTimeout(() => (gb.textContent = "Grant permissions"), 2600);
+  };
+  const cp = document.getElementById("copyPath");
+  if (cp) cp.onclick = () => { copyPath(); cp.textContent = "Copied"; setTimeout(() => (cp.textContent = "Copy path"), 1500); };
+}
+
+const LEVEL_LABEL = { ok:"All healthy", elevated:"Under load", high:"Struggling" };
+function meter(label, pct, right) {
+  const cls = pct >= 90 ? "crit" : pct >= 75 ? "warn" : "";
+  const w = Math.max(0, Math.min(100, pct));
+  return `<div class="meter"><div class="ml"><span>${label}</span><span class="num">${right}</span></div>
+    <div class="mb"><div class="mf ${cls}" style="width:${w}%"></div></div></div>`;
+}
+function renderSystem(events) {
+  const el = document.getElementById("system");
+  const e = events.find(x => x.type === "system_stats");
+  document.getElementById("sysHint").textContent = e ? "updated " + ago(e.captured_at) : "";
+  if (!e) { el.innerHTML = '<div class="panel"><div class="empty">No device metrics yet for this machine.</div></div>'; return; }
+  const p = e.payload || {};
+  const lvl = p.pressure?.level || "ok";
+  const disk = p.disks?.[0];
+  const swapTotal = p.mem?.swapTotalMB || 0;
+  const cache = p.cpu?.cache || {};
+  const cacheStr = [cache.l2 && "L2 "+mib(cache.l2)+" MB", cache.l3 && "L3 "+mib(cache.l3)+" MB"].filter(Boolean).join(" · ");
+  const meters = [
+    meter("Processor", p.load?.currentLoad ?? 0, (p.load?.currentLoad ?? 0).toFixed(0) + "%"),
+    meter("Memory", p.mem?.usedPct ?? 0, (p.mem?.usedPct ?? 0).toFixed(0) + "% · " + gb(p.mem.usedMB) + "/" + gb(p.mem.totalMB) + " GB"),
+    disk ? meter("Disk " + esc(disk.mount), disk.usePct, disk.usePct.toFixed(0) + "% · " + disk.usedGB + "/" + disk.sizeGB + " GB") : "",
+    swapTotal ? meter("Swap", (100*p.mem.swapUsedMB)/swapTotal, gb(p.mem.swapUsedMB) + "/" + gb(swapTotal) + " GB") : "",
+  ].join("");
+  const reasons = (p.pressure?.reasons || []).map(r => `<span class="rchip">${esc(r)}</span>`).join("");
+  const procs = (p.topProcesses || []).map(pr =>
+    `<div class="pr"><span>${esc(pr.name)}</span><span class="num">${pr.cpuPct.toFixed(0)}% CPU · ${pr.memPct.toFixed(0)}% RAM</span></div>`).join("");
+  el.innerHTML = `<div class="panel">
+    <div class="ph">
+      <span class="title">${esc(p.cpu?.model || "Device")}</span>
+      <span class="badge b-${lvl}">${LEVEL_LABEL[lvl] || lvl}</span>
+    </div>
+    <div class="meters">${meters}</div>
+    ${reasons ? `<div class="reasons">${reasons}</div>` : ""}
+    <div class="meta">${p.cpu?.physicalCores || "?"} cores${cacheStr ? " · " + cacheStr : ""} · up ${Math.round((p.uptimeSec||0)/3600)}h</div>
+    <div class="procs">${procs}</div>
+  </div>`;
+}
+
+async function load() {
+  try {
+    const devRes = await fetch("/api/devices").then(r => r.json());
+    devices = Array.isArray(devRes) ? devRes : [];
+    renderMachines();
+    // Events for the selected machine only (health, permissions).
+    const events = devices.length
+      ? await fetch(`/api/events?device=${encodeURIComponent(selected)}&limit=120`).then(r => r.json()).catch(() => [])
+      : [];
+    renderPermBanner(events);
+    renderHero(events);
+    renderSystem(events);
+  } catch (err) {
+    document.getElementById("hero").innerHTML =
+      `<div class="hero"><div class="hero-main"><div class="hero-status"><h1 class="s-high">Can't reach the receiver</h1></div><div class="hero-sub">${esc(err.message)}</div></div></div>`;
+  }
+}
+load();
+setInterval(load, window.__refreshMs || 1800000);
+</script>
+</body>
+</html>

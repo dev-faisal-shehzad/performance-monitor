@@ -1,0 +1,321 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Performance Monitor</title>
+<link rel="stylesheet" href="/style.css" />
+<style>
+.shot-chk { position:absolute; top:7px; left:7px; width:16px; height:16px; cursor:pointer; accent-color:var(--brand); z-index:3; opacity:0; transition:opacity .15s; }
+.shot:hover .shot-chk, .shot.sel-active .shot-chk { opacity:1; }
+.shot.sel-active { outline:2px solid var(--brand); outline-offset:-2px; }
+.sel-toolbar { display:none; align-items:center; gap:8px; margin-left:auto; }
+.shot img { opacity:0; transition:opacity .25s; display:block; width:100%; height:100%; object-fit:cover; }
+.shot img.loaded { opacity:1; }
+.shot-skel { position:absolute; inset:0; background:linear-gradient(90deg,var(--surface) 25%,var(--line) 50%,var(--surface) 75%); background-size:200% 100%; animation:skel-slide 1.4s infinite; border-radius:inherit; z-index:1; }
+@keyframes skel-slide { from{background-position:200% 0} to{background-position:-200% 0} }
+.shot-actions { position:absolute; top:6px; right:6px; display:flex; gap:4px; opacity:0; transition:opacity .15s; z-index:4; }
+.shot:hover .shot-actions { opacity:1; }
+.shot-actions button { background:rgba(0,0,0,.55); border:none; color:#fff; border-radius:6px; width:26px; height:26px; font-size:13px; cursor:pointer; display:flex; align-items:center; justify-content:center; }
+.shot-actions button:hover { background:rgba(0,0,0,.8); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <div class="top-left">
+      <a href="/" class="brand"><span id="brand"></span> Performance Monitor</a>
+      <nav class="pagenav">
+        <a href="/">Overview</a>
+        <a href="/screenshots" class="active">Screenshots</a>
+        <a href="/text">Text</a>
+        <a href="/information">Activity</a>
+        <a href="/machines">Machines</a>
+      </nav>
+    </div>
+    <button class="theme" id="theme" type="button" aria-label="Change theme"></button>
+  </div>
+
+  <div class="sec">
+    <h2>Controls</h2>
+    <div class="right">
+      <button class="pgbtn" id="restartBtn" type="button">Restart agent</button>
+      <button class="pgbtn" id="syncBtn" type="button">Sync now</button>
+      <button class="capbtn" id="captureBtn" type="button">
+        <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 8.5A1.5 1.5 0 0 1 5.5 7h1.2l.8-1.3A1 1 0 0 1 8.3 5h7.4a1 1 0 0 1 .8.4L17.3 7h1.2A1.5 1.5 0 0 1 20 8.5v9A1.5 1.5 0 0 1 18.5 19h-13A1.5 1.5 0 0 1 4 17.5v-9Z" stroke="currentColor" stroke-width="1.7"/><circle cx="12" cy="13" r="3.2" stroke="currentColor" stroke-width="1.7"/></svg>
+        Capture now
+      </button>
+      <span class="capnote" id="cmdNote"></span>
+    </div>
+  </div>
+
+  <div class="sec" style="flex-wrap:wrap;gap:8px">
+    <h2>Cap</h2><span class="hint" id="shotHint"></span>
+    <div style="display:flex;align-items:center;gap:8px;margin-left:auto;flex-wrap:wrap">
+      <label style="font-size:12px;color:var(--muted);display:flex;align-items:center;gap:5px">
+        From <input type="datetime-local" id="dtFrom" style="font-size:12px;background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:3px 6px;color:var(--ink)" />
+      </label>
+      <label style="font-size:12px;color:var(--muted);display:flex;align-items:center;gap:5px">
+        To <input type="datetime-local" id="dtTo" style="font-size:12px;background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:3px 6px;color:var(--ink)" />
+      </label>
+      <button class="pgbtn" id="dtClear" type="button" style="font-size:12px;padding:3px 10px">Clear</button>
+    </div>
+    <button class="pgbtn" id="selAllBtn" type="button">Select all</button>
+    <div class="sel-toolbar" id="selToolbar" style="display:none;align-items:center;gap:8px">
+      <span class="hint" id="selCount"></span>
+      <button class="pgbtn" id="dlSelBtn" type="button">⬇ Download</button>
+      <button class="pgbtn" id="delSelBtn" type="button" style="color:var(--high);border-color:var(--high)">✕ Delete</button>
+      <button class="pgbtn" id="clearSelBtn" type="button">Clear</button>
+    </div>
+  </div>
+  <div class="page-loader" id="loader"><div class="spin"></div>Loading…</div>
+  <div class="gallery" id="gallery"></div>
+  <div class="galmore" id="galMore"></div>
+</div>
+
+<div class="lb" id="lightbox" hidden>
+  <button class="lb-close" id="lbClose" type="button" aria-label="Close">×</button>
+  <button class="lb-nav lb-prev" id="lbPrev" type="button" aria-label="Previous">‹</button>
+  <img id="lbImg" alt="" />
+  <button class="lb-nav lb-next" id="lbNext" type="button" aria-label="Next">›</button>
+  <div class="lb-bar">
+    <span class="lb-cap num" id="lbCap"></span>
+    <button class="lb-del" id="lbDel" type="button">Delete</button>
+  </div>
+</div>
+
+<script src="/common.js"></script>
+<script>
+document.getElementById("brand").innerHTML = BRAND_SVG;
+
+/* ---- screenshots grid ---- */
+const GAL_PAGE = 24;
+let shotList = [];
+let galShown = GAL_PAGE;
+let lbIndex = 0;
+const selSet = new Set();
+
+function updateSelUI() {
+  const tb = document.getElementById("selToolbar");
+  const n = selSet.size;
+  if (n > 0) { tb.style.display = "flex"; document.getElementById("selCount").textContent = n + " selected"; }
+  else tb.style.display = "none";
+  document.querySelectorAll(".shot").forEach(s => {
+    const uuid = s.dataset.uuid;
+    if (uuid) s.classList.toggle("sel-active", selSet.has(uuid));
+    const cb = s.querySelector(".shot-chk");
+    if (cb) cb.checked = selSet.has(uuid);
+  });
+}
+
+function renderGallery(events) {
+  shotList = events.filter(e => e.type === "screenshot" && e.asset_uuid);
+  galShown = Math.min(Math.max(galShown, GAL_PAGE), Math.max(GAL_PAGE, shotList.length));
+  document.getElementById("shotHint").textContent = shotList.length ? shotList.length + " total" : "";
+  paintGallery();
+}
+const imgObserver = new IntersectionObserver((entries) => {
+  entries.forEach(en => {
+    if (!en.isIntersecting) return;
+    const img = en.target;
+    const src = img.dataset.src;
+    if (!src) return;
+    img.src = src;
+    img.onload = () => { img.classList.add("loaded"); img.previousElementSibling?.remove(); };
+    img.onerror = () => { img.classList.add("loaded"); img.previousElementSibling?.remove(); };
+    imgObserver.unobserve(img);
+  });
+}, { rootMargin: "200px" });
+
+function paintGallery() {
+  const el = document.getElementById("gallery");
+  if (!shotList.length) { el.innerHTML = '<div class="empty-state">No screenshots yet.</div>'; updateGalMore(); return; }
+  el.innerHTML = shotList.slice(0, galShown).map((e, i) => `
+    <div class="shot ${selSet.has(e.asset_uuid) ? 'sel-active' : ''}" data-i="${i}" data-uuid="${e.asset_uuid}">
+      <input class="shot-chk" type="checkbox" ${selSet.has(e.asset_uuid) ? 'checked' : ''} data-uuid="${e.asset_uuid}" aria-label="Select" />
+      <div class="shot-skel"></div>
+      <img data-src="/assets/img/${e.asset_uuid}" alt="Screenshot ${esc(ago(e.received_at))}" ${selSet.has(e.asset_uuid) ? 'class="loaded"' : ''}>
+      <div class="shot-actions">
+        <button class="shot-dl" type="button" data-uuid="${e.asset_uuid}" title="Download">⬇</button>
+        <button class="del" type="button" data-uuid="${e.asset_uuid}" aria-label="Delete">×</button>
+      </div>
+      <div class="cap">${esc(e.payload.reason||'')} · ${ago(e.received_at)}</div>
+    </div>`).join("");
+  el.querySelectorAll(".shot img").forEach(img => {
+    if (img.dataset.src) imgObserver.observe(img);
+  });
+  el.querySelectorAll(".shot img").forEach(img =>
+    img.onclick = () => openLightbox(+img.closest(".shot").dataset.i));
+  el.querySelectorAll(".shot .del").forEach(b =>
+    b.onclick = (ev) => { ev.stopPropagation(); deleteShot(b.dataset.uuid); });
+  el.querySelectorAll(".shot .shot-dl").forEach(b =>
+    b.onclick = (ev) => {
+      ev.stopPropagation();
+      const a = document.createElement("a");
+      a.href = `/assets/img/${b.dataset.uuid}`;
+      a.download = `screenshot-${b.dataset.uuid}.jpg`;
+      document.body.appendChild(a); a.click(); document.body.removeChild(a);
+    });
+  el.querySelectorAll(".shot-chk").forEach(cb =>
+    cb.onclick = (ev) => { ev.stopPropagation(); cb.checked ? selSet.add(cb.dataset.uuid) : selSet.delete(cb.dataset.uuid); updateSelUI(); });
+  updateGalMore();
+}
+
+document.getElementById("selAllBtn").onclick = () => {
+  shotList.slice(0, galShown).forEach(e => selSet.add(e.asset_uuid)); updateSelUI();
+};
+document.getElementById("clearSelBtn").onclick = () => { selSet.clear(); updateSelUI(); };
+
+document.getElementById("dlSelBtn").onclick = async () => {
+  const uuids = [...selSet];
+  for (const uuid of uuids) {
+    const a = document.createElement("a");
+    a.href = `/assets/img/${uuid}`;
+    a.download = `screenshot-${uuid}.jpg`;
+    document.body.appendChild(a); a.click(); document.body.removeChild(a);
+    await new Promise(r => setTimeout(r, 300));
+  }
+};
+
+document.getElementById("delSelBtn").onclick = async () => {
+  const uuids = [...selSet];
+  if (!uuids.length) return;
+  if (!(await uiConfirm(`Delete ${uuids.length} screenshot${uuids.length > 1 ? 's' : ''}?`, { ok: "Delete", danger: true }))) return;
+  await Promise.all(uuids.map(uuid => fetch(`/api/assets/${uuid}`, { method: "DELETE" })));
+  uuids.forEach(u => {
+    selSet.delete(u);
+    removeCard(u);
+  });
+  updateSelUI();
+};
+function updateGalMore() {
+  const more = document.getElementById("galMore");
+  const remaining = Math.max(0, shotList.length - galShown);
+  more.textContent = remaining
+    ? `Scroll for ${Math.min(GAL_PAGE, remaining)} more — ${galShown} of ${shotList.length}`
+    : (shotList.length > GAL_PAGE ? `All ${shotList.length} shown` : "");
+}
+// Load the next page as the sentinel nears the viewport bottom. A scroll-
+// position check is more reliable than IntersectionObserver on a fast fling.
+function maybeLoadMore() {
+  if (galShown >= shotList.length) return;
+  const more = document.getElementById("galMore");
+  if (more && more.getBoundingClientRect().top <= window.innerHeight + 200) {
+    galShown = Math.min(galShown + GAL_PAGE, shotList.length);
+    paintGallery();
+  }
+}
+window.addEventListener("scroll", () => requestAnimationFrame(maybeLoadMore), { passive: true });
+window.addEventListener("resize", maybeLoadMore);
+
+function removeCard(uuid) {
+  shotList = shotList.filter(e => e.asset_uuid !== uuid);
+  galShown = Math.max(0, galShown - 1);
+  const card = document.querySelector(`.shot[data-uuid="${uuid}"]`);
+  if (card) card.remove();
+  document.getElementById("shotHint").textContent = shotList.length ? shotList.length + " total" : "";
+  updateGalMore();
+}
+async function deleteShot(uuid) {
+  if (!(await uiConfirm("Delete this screenshot? It is removed from the receiver too.", { ok: "Delete", danger: true }))) return;
+  try { await fetch(`/api/assets/${uuid}`, { method: "DELETE" }); } catch {}
+  removeCard(uuid);
+}
+function openLightbox(i) { lbIndex = i; showLightbox(); document.getElementById("lightbox").hidden = false; }
+function closeLightbox() { document.getElementById("lightbox").hidden = true; }
+function showLightbox() {
+  const e = shotList[lbIndex];
+  if (!e) { closeLightbox(); return; }
+  document.getElementById("lbImg").src = `/assets/img/${e.asset_uuid}`;
+  document.getElementById("lbCap").textContent =
+    `${e.payload.reason || "screenshot"} · ${fmt(e.captured_at)} · ${lbIndex + 1}/${shotList.length}`;
+}
+function lbStep(d) { if (!shotList.length) return; lbIndex = (lbIndex + d + shotList.length) % shotList.length; showLightbox(); }
+document.getElementById("lbPrev").onclick = () => lbStep(-1);
+document.getElementById("lbNext").onclick = () => lbStep(1);
+document.getElementById("lbClose").onclick = closeLightbox;
+document.getElementById("lightbox").onclick = (e) => { if (e.target.id === "lightbox") closeLightbox(); };
+document.getElementById("lbDel").onclick = async () => {
+  const e = shotList[lbIndex];
+  if (!e || !(await uiConfirm("Delete this screenshot?", { ok: "Delete", danger: true }))) return;
+  try { await fetch(`/api/assets/${e.asset_uuid}`, { method: "DELETE" }); } catch {}
+  closeLightbox(); removeCard(e.asset_uuid);
+};
+document.addEventListener("keydown", (ev) => {
+  if (document.getElementById("lightbox").hidden) return;
+  if (ev.key === "Escape") closeLightbox();
+  else if (ev.key === "ArrowLeft") lbStep(-1);
+  else if (ev.key === "ArrowRight") lbStep(1);
+});
+
+/* ---- agent commands: Capture now / Sync now / Restart agent ---- */
+async function sendCommand(type, btn) {
+  const note = document.getElementById("cmdNote");
+  const orig = btn ? btn.innerHTML : null;
+  if (btn) { btn.disabled = true; btn.innerHTML = { capture: "Capturing…", sync: "Syncing…", restart: "Restarting…" }[type] || "Working…"; }
+  const restore = () => { if (btn) { btn.disabled = false; btn.innerHTML = orig; } };
+  try {
+    const r = await fetch("/api/command", {
+      method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ type, deviceId: getDevice() === "all" ? null : getDevice() }),
+    });
+    if (!r.ok) throw new Error("request failed");
+    let n = 0; const t = setInterval(() => { load(); if (++n >= 6) clearInterval(t); }, 4000);
+    setTimeout(restore, 8000);
+  } catch (e) { note.textContent = "Couldn't send: " + e.message; restore(); }
+}
+document.getElementById("captureBtn").onclick = (e) => sendCommand("capture", e.currentTarget);
+document.getElementById("syncBtn").onclick = async (e) => {
+  const btn = e.currentTarget;
+  btn.disabled = true; btn.textContent = "Capturing…";
+  // First capture a fresh screenshot, then sync everything
+  const dev = getDevice();
+  const body = dev ? { type: "capture", deviceId: dev } : { type: "capture" };
+  await fetch("/api/command", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }).catch(() => {});
+  btn.textContent = "Syncing…";
+  await fetch("/api/command", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(dev ? { type: "sync", deviceId: dev } : { type: "sync" }) }).catch(() => {});
+  btn.disabled = false; btn.textContent = "Sync now";
+  // Burst-refresh gallery to pick up the new shot
+  let n = 0; const t = setInterval(() => { load(); if (++n >= 6) clearInterval(t); }, 4000);
+};
+document.getElementById("restartBtn").onclick = async (e) => {
+  const btn = e.currentTarget;
+  if (await uiConfirm("Restart the agent? It comes back automatically.", { ok: "Restart", danger: true })) sendCommand("restart", btn);
+};
+
+function dateParams() {
+  const from = document.getElementById("dtFrom")?.value;
+  const to = document.getElementById("dtTo")?.value;
+  let s = "";
+  if (from) s += "&from=" + encodeURIComponent(new Date(from).toISOString());
+  if (to) { const d = new Date(to); d.setSeconds(59,999); s += "&to=" + encodeURIComponent(d.toISOString()); }
+  return s;
+}
+document.getElementById("dtFrom").addEventListener("change", load);
+document.getElementById("dtTo").addEventListener("change", load);
+document.getElementById("dtClear").onclick = () => {
+  document.getElementById("dtFrom").value = "";
+  document.getElementById("dtTo").value = "";
+  load();
+};
+
+async function load() {
+  const loader = document.getElementById("loader");
+  if (loader) loader.style.display = "flex";
+  document.getElementById("gallery").innerHTML = "";
+  try {
+    const dev = getDevice();
+    const qs = dev === "all" ? "" : `&device=${encodeURIComponent(dev)}`;
+    const events = await fetch(`/api/events?type=screenshot&limit=500${qs}${dateParams()}`).then(r => r.json());
+    renderGallery(events);
+  } catch (err) {
+    document.getElementById("gallery").innerHTML = `<div class="empty-state">Can't reach the receiver: ${esc(err.message)}</div>`;
+  } finally {
+    if (loader) loader.style.display = "none";
+  }
+}
+load();
+setInterval(load, window.__refreshMs || 1800000);
+</script>
+</body>
+</html>

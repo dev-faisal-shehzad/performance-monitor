@@ -1,0 +1,67 @@
+{
+  "deviceId": "child-macbook-01",
+  "deviceLabel": "Child's MacBook",
+  "server": {
+    "ingestUrl": "https://your-server.example.com/api/v1/ingest",
+    "assetUploadUrl": "https://your-server.example.com/api/v1/assets",
+    "enrollmentToken": "PASTE-A-LONG-RANDOM-TOKEN-HERE"
+  },
+  "supabaseUrl": "",
+  "supabaseAnonKey": "",
+  "intervals": {
+    "collectSeconds": 30,
+    "screenshotSeconds": 300,
+    "contactsSeconds": 3600,
+    "notificationsSeconds": 60,
+    "systemSeconds": 60,
+    "syncSeconds": 3600,
+    "commandsSeconds": 3,
+    "typedMessageSeconds": 5
+  },
+  "retention": {
+    "keepSyncedDays": 7
+  },
+  "screenshot": {
+    "maxWidth": 1280,
+    "quality": 60
+  },
+  "system": {
+    "topProcesses": 5
+  },
+  "contacts": {
+    "source": "auto",
+    "file": "data/contacts.json"
+  },
+  "notifications": {
+    "source": "auto",
+    "file": "data/notifications.json"
+  },
+  "focusCapture": {
+    "enabled": true,
+    "minSeconds": 20,
+    "appSeconds": { "WhatsApp": 5 },
+    "apps": ["WhatsApp", "Messenger", "Telegram", "Signal", "Messages", "Discord", "Instagram", "Snapchat"]
+  },
+  "clickCapture": {
+    "enabled": true,
+    "minSeconds": 1,
+    "apps": ["WhatsApp", "Messenger", "Telegram", "Signal", "Messages", "Discord", "Instagram", "Snapchat"]
+  },
+  "screenText": {
+    "enabled": true,
+    "source": "auto",
+    "minSeconds": 60,
+    "maxChars": 8000,
+    "timeoutMs": 10000,
+    "maxElements": 8000,
+    "apps": ["WhatsApp", "Messenger", "Telegram", "Signal", "Messages", "Discord", "Instagram", "Snapchat"]
+  },
+  "typedMessage": {
+    "enabled": true,
+    "minSeconds": 5,
+    "maxChars": 4000,
+    "timeoutMs": 5000,
+    "apps": ["WhatsApp", "Messenger", "Telegram", "Signal", "Messages", "Discord", "Instagram", "Snapchat"]
+  },
+  "batchSize": 500
+}

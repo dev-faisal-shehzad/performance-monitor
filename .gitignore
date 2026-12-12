@@ -1,0 +1,10 @@
+node_modules/
+data/
+logs/
+config.json
+vercel-receiver/.env
+vercel-receiver/node_modules/
+vercel-receiver/server.db
+vercel-receiver/uploads/
+*.log
+.DS_Store

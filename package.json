@@ -1,0 +1,33 @@
+{
+  "name": "performance-monitor",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Transparent device performance monitor and activity logger",
+  "bin": {
+    "guardian-agent": "src/index.js"
+  },
+  "scripts": {
+    "start": "node src/index.js",
+    "sync:once": "node src/index.js --sync-now",
+    "collect:once": "node src/index.js --collect-now",
+    "check:perms": "node src/index.js --check-perms",
+    "grant": "node src/index.js --grant",
+    "server:example": "node server-example/server.js",
+    "server:vercel": "cd vercel-receiver && npm run dev",
+    "logs": "node src/cli.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "^2.109.0",
+    "active-win": "^8.2.1",
+    "better-sqlite3": "^11.8.1",
+    "bplist-parser": "^0.5.0",
+    "screenshot-desktop": "^1.15.8",
+    "sharp": "^0.35.6",
+    "systeminformation": "^5.33.32",
+    "ws": "^8.23.2"
+  }
+}

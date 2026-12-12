@@ -1,0 +1,246 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Performance Monitor</title>
+<link rel="stylesheet" href="/style.css" />
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <div class="top-left">
+      <a href="/" class="brand"><span id="brand"></span> Performance Monitor</a>
+      <nav class="pagenav">
+        <a href="/">Overview</a>
+        <a href="/screenshots">Cap</a>
+        <a href="/text">Text</a>
+        <a href="/information" class="active">Activity</a>
+        <a href="/machines">Machines</a>
+      </nav>
+    </div>
+    <button class="theme" id="theme" type="button" aria-label="Change theme"></button>
+  </div>
+
+  <div class="sec" style="flex-wrap:wrap;gap:8px">
+    <h2>Activity</h2><span class="hint" id="logHint"></span>
+    <div style="display:flex;align-items:center;gap:8px;margin-left:auto">
+      <button class="pgbtn" id="selAllBtn" type="button">Select all</button>
+      <div id="selToolbar" style="display:none;align-items:center;gap:8px">
+        <span class="hint" id="selCount"></span>
+        <button class="pgbtn" id="delSelBtn" type="button" style="color:var(--high);border-color:var(--high)">✕ Delete selected</button>
+        <button class="pgbtn" id="clearSelBtn" type="button">Clear</button>
+      </div>
+      <button class="pgbtn" id="delAllBtn" type="button" style="color:var(--high);border-color:var(--high)">🗑 Delete all</button>
+    </div>
+  </div>
+  <div class="filters">
+    <label class="search">
+      <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="11" cy="11" r="7" stroke="currentColor" stroke-width="2"/><path d="m20 20-3.2-3.2" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+      <input id="q" type="search" placeholder="Search activity" autocomplete="off" />
+    </label>
+    <div class="chips" id="typeChips"></div>
+    <select class="dev" id="devSel" hidden></select>
+  </div>
+  <div class="page-loader" id="loader"><div class="spin"></div>Loading…</div>
+  <div class="log" id="log"></div>
+  <div class="pager" id="pager"></div>
+</div>
+
+<script src="/common.js"></script>
+<script>
+document.getElementById("brand").innerHTML = BRAND_SVG;
+
+const TYPE_META = {
+  app_usage:   { label: "Apps" },
+  screenshot:  { label: "Screens" },
+  screen_text: { label: "Text" },
+  typed_message:{ label: "Messages" },
+  notification:{ label: "Alerts" },
+  new_contact: { label: "Contacts" },
+};
+const LOG_TYPES = Object.keys(TYPE_META);
+
+function detailHTML(e) {
+  const p = e.payload || {};
+  if (e.type === "app_usage") return esc(p.app) + (p.title ? ' — ' + esc(p.title) : '');
+  if (e.type === "screenshot") {
+    const img = e.asset_uuid ? `<a href="/assets/img/${e.asset_uuid}" target="_blank">view screenshot</a>` : 'pending upload';
+    return `${esc(p.reason||'interval')} · ${img}`;
+  }
+  if (e.type === "screen_text") {
+    const snippet = (p.text || "").replace(/\s+/g, ' ').trim();
+    return `<b>${esc(p.app || '')}</b>${p.chars ? ' · ' + p.chars + ' chars' : ''}`
+      + (snippet ? `<div class="screentext">${esc(snippet)}</div>` : '');
+  }
+  if (e.type === "typed_message") {
+    const snippet = (p.text || "").replace(/\s+/g, ' ').trim();
+    return `<b>${esc(p.app || '')}</b>${p.chars ? ' · ' + p.chars + ' chars' : ''}`
+      + (snippet ? `<div class="screentext">${esc(snippet)}</div>` : '');
+  }
+  if (e.type === "new_contact") return esc(p.name) + (p.handle ? ' · ' + esc(p.handle) : '');
+  if (e.type === "notification") return (p.app?esc(p.app)+': ':'') + esc(p.title||'') + (p.body?' — '+esc(p.body):'');
+  return esc(JSON.stringify(p)).slice(0,120);
+}
+function searchText(e) {
+  const p = e.payload || {};
+  return [p.app, p.title, p.body, p.subtitle, p.name, p.handle, p.text, e.type].filter(Boolean).join(" ").toLowerCase();
+}
+
+const filter = { q: "", type: "all", device: getDevice(), page: 1, pageSize: 10 };
+let lastEvents = [];
+let selSet = new Set();
+
+function updateSelUI() {
+  const tb = document.getElementById("selToolbar");
+  const n = selSet.size;
+  tb.style.display = n ? "flex" : "none";
+  document.getElementById("selCount").textContent = n ? n + " selected" : "";
+  document.querySelectorAll(".act-chk").forEach(cb => {
+    cb.checked = selSet.has(cb.dataset.uuid);
+  });
+  document.querySelectorAll(".row[data-uuid]").forEach(r => {
+    r.classList.toggle("sel-active", selSet.has(r.dataset.uuid));
+  });
+}
+
+document.getElementById("selAllBtn").onclick = () => {
+  getCurrentPageRows().forEach(e => selSet.add(e.uuid));
+  updateSelUI();
+};
+document.getElementById("clearSelBtn").onclick = () => { selSet.clear(); updateSelUI(); };
+document.getElementById("delAllBtn").onclick = async () => {
+  const device = getDevice();
+  const label = device && device !== "all" ? `all events for this device` : `ALL events`;
+  if (!(await uiConfirm(`Permanently delete ${label}? This cannot be undone.`, { ok: "Delete all", danger: true }))) return;
+  const r = await fetch("/api/events", { method: "DELETE", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ all: true, device }) });
+  if (r.ok) { lastEvents = []; selSet.clear(); updateSelUI(); renderLog(); }
+};
+document.getElementById("delSelBtn").onclick = async () => {
+  const uuids = [...selSet];
+  if (!uuids.length) return;
+  if (!(await uiConfirm(`Delete ${uuids.length} event${uuids.length > 1 ? "s" : ""}?`, { ok: "Delete", danger: true }))) return;
+  await fetch("/api/events", { method: "DELETE", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ uuids }) });
+  lastEvents = lastEvents.filter(e => !uuids.includes(e.uuid));
+  uuids.forEach(u => selSet.delete(u));
+  updateSelUI();
+  renderLog();
+};
+
+function getCurrentPageRows() {
+  const rows = lastEvents.filter(e => {
+    if (!LOG_TYPES.includes(e.type)) return false;
+    if (filter.type !== "all" && e.type !== filter.type) return false;
+    if (filter.device && filter.device !== "all" && e.device_id !== filter.device) return false;
+    if (filter.q && !searchText(e).includes(filter.q)) return false;
+    return true;
+  });
+  const start = (filter.page - 1) * filter.pageSize;
+  return rows.slice(start, start + filter.pageSize);
+}
+
+function renderChips(events) {
+  const present = new Set(events.filter(e => LOG_TYPES.includes(e.type)).map(e => e.type));
+  const items = [["all", "All"], ...LOG_TYPES.filter(t => present.has(t)).map(t => [t, TYPE_META[t].label])];
+  document.getElementById("typeChips").innerHTML = items.map(([t, lab]) =>
+    `<button class="chip" data-type="${t}" aria-pressed="${filter.type===t}">${lab}</button>`).join("");
+  document.querySelectorAll("#typeChips .chip").forEach(b =>
+    b.onclick = () => { filter.type = b.dataset.type; filter.page = 1; renderChips(lastEvents); renderLog(); });
+}
+function renderDeviceSelect(devices) {
+  const sel = document.getElementById("devSel");
+  if (devices.length <= 1) { sel.hidden = true; return; }
+  sel.hidden = false;
+  sel.innerHTML = `<option value="all">All devices</option>` +
+    devices.map(d => `<option value="${esc(d.device_id)}">${esc(d.device_id)}</option>`).join("");
+  sel.value = devices.some(d => d.device_id === filter.device) ? filter.device : "all";
+  sel.onchange = () => { filter.device = sel.value; setDevice(sel.value); filter.page = 1; renderLog(); };
+}
+function renderLog() {
+  const rows = lastEvents.filter(e => {
+    if (!LOG_TYPES.includes(e.type)) return false;
+    if (filter.type !== "all" && e.type !== filter.type) return false;
+    if (filter.device && filter.device !== "all" && e.device_id !== filter.device) return false;
+    if (filter.q && !searchText(e).includes(filter.q)) return false;
+    return true;
+  });
+  const total = rows.length;
+  const pages = Math.max(1, Math.ceil(total / filter.pageSize));
+  if (filter.page > pages) filter.page = pages;
+  if (filter.page < 1) filter.page = 1;
+  const start = (filter.page - 1) * filter.pageSize;
+  const pageRows = rows.slice(start, start + filter.pageSize);
+  document.getElementById("logHint").textContent = total ? total + " total" : "";
+  const logEl = document.getElementById("log");
+  logEl.innerHTML = pageRows.length
+    ? pageRows.map(e => `<div class="row" data-uuid="${esc(e.uuid)}" style="grid-template-columns:20px 76px 1fr auto 24px;gap:8px">
+        <input class="act-chk" type="checkbox" data-uuid="${esc(e.uuid)}" ${selSet.has(e.uuid) ? "checked" : ""} style="width:14px;height:14px;cursor:pointer;accent-color:var(--brand);flex:none" />
+        <div class="when num" title="${fmt(e.captured_at)}">${ago(e.captured_at)}</div>
+        <div class="body">
+          <div class="tp"><span class="d d-${esc(e.type)}"></span>${esc(TYPE_META[e.type]?.label || e.type)}</div>
+          <div class="det">${detailHTML(e)}</div>
+        </div>
+        <div class="dev">${esc(e.device_id)}</div>
+        <button class="row-del" data-uuid="${esc(e.uuid)}" type="button" title="Delete" style="background:none;border:none;color:var(--faint);font-size:13px;cursor:pointer;padding:2px 4px;border-radius:4px;flex:none">✕</button>
+      </div>`).join("")
+    : '<div class="empty-state">No matching activity. Try a different filter, or run the agent and sync.</div>';
+  logEl.querySelectorAll(".act-chk").forEach(cb =>
+    cb.onclick = (ev) => { ev.stopPropagation(); cb.checked ? selSet.add(cb.dataset.uuid) : selSet.delete(cb.dataset.uuid); updateSelUI(); });
+  logEl.querySelectorAll(".row-del").forEach(b =>
+    b.onclick = async (ev) => {
+      ev.stopPropagation();
+      const uuid = b.dataset.uuid;
+      if (!(await uiConfirm("Delete this event?", { ok: "Delete", danger: true }))) return;
+      await fetch(`/api/events/${uuid}`, { method: "DELETE" });
+      lastEvents = lastEvents.filter(e => e.uuid !== uuid);
+      selSet.delete(uuid);
+      updateSelUI();
+      renderLog();
+    });
+  renderPager(total, pages, start, pageRows.length);
+}
+function renderPager(total, pages, start, count) {
+  const el = document.getElementById("pager");
+  if (!total) { el.innerHTML = ""; return; }
+  el.innerHTML = `
+    <div class="pginfo num">Showing ${start + 1}–${start + count} of ${total}</div>
+    <div class="pgctl">
+      <button class="pgbtn" id="pgPrev" type="button" ${filter.page <= 1 ? "disabled" : ""}>Previous</button>
+      <span class="pginfo num">Page ${filter.page} / ${pages}</span>
+      <button class="pgbtn" id="pgNext" type="button" ${filter.page >= pages ? "disabled" : ""}>Next</button>
+      <select class="pp" id="pgSize" aria-label="Rows per page">
+        ${[10, 25, 50].map(n => `<option value="${n}" ${n === filter.pageSize ? "selected" : ""}>${n} / page</option>`).join("")}
+      </select>
+    </div>`;
+  document.getElementById("pgPrev").onclick = () => { if (filter.page > 1) { filter.page--; renderLog(); } };
+  document.getElementById("pgNext").onclick = () => { if (filter.page < pages) { filter.page++; renderLog(); } };
+  document.getElementById("pgSize").onchange = (e) => { filter.pageSize = +e.target.value; filter.page = 1; renderLog(); };
+}
+document.getElementById("q").addEventListener("input", (ev) => {
+  filter.q = ev.target.value.trim().toLowerCase(); filter.page = 1; renderLog();
+});
+
+async function load() {
+  const loader = document.getElementById("loader");
+  if (loader) loader.style.display = "flex";
+  document.getElementById("log").innerHTML = "";
+  try {
+    const [stats, events] = await Promise.all([
+      fetch("/api/stats").then(r => r.json()),
+      fetch("/api/events?limit=500").then(r => r.json()),
+    ]);
+    lastEvents = events;
+    renderChips(events);
+    renderDeviceSelect(stats.devices);
+    renderLog();
+  } catch (err) {
+    document.getElementById("log").innerHTML = `<div class="empty-state">Can't reach the receiver: ${esc(err.message)}</div>`;
+  } finally {
+    if (loader) loader.style.display = "none";
+  }
+}
+load();
+setInterval(load, window.__refreshMs || 1800000);
+</script>
+</body>
+</html>

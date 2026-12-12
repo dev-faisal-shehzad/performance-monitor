@@ -1,0 +1,262 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Performance Monitor</title>
+<link rel="stylesheet" href="/style.css" />
+<style>
+.txt-row { grid-template-columns:20px 76px 1fr auto 24px !important; gap:8px !important; }
+.row-chk { width:14px; height:14px; cursor:pointer; accent-color:var(--brand); flex:none; }
+.row-del { background:none; border:none; color:var(--faint); font-size:13px; cursor:pointer; padding:2px 4px; border-radius:4px; line-height:1; flex:none; }
+.row-del:hover { color:var(--high); background:color-mix(in srgb,var(--high) 10%,transparent); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <div class="top-left">
+      <a href="/" class="brand"><span id="brand"></span> Performance Monitor</a>
+      <nav class="pagenav">
+        <a href="/">Overview</a>
+        <a href="/screenshots">Cap</a>
+        <a href="/text" class="active">Text</a>
+        <a href="/information">Activity</a>
+        <a href="/machines">Machines</a>
+      </nav>
+    </div>
+    <div class="top-right">
+      <button class="pgbtn" id="syncBtn" type="button">Sync now</button>
+      <span id="cmdNote" class="hint"></span>
+      <button class="theme" id="theme" type="button" aria-label="Change theme"></button>
+    </div>
+  </div>
+
+  <div class="sec" style="flex-wrap:wrap;gap:8px">
+    <h2>Text</h2><span class="hint" id="logHint"></span>
+    <div style="display:flex;align-items:center;gap:8px;margin-left:auto;flex-wrap:wrap">
+      <label style="font-size:12px;color:var(--muted);display:flex;align-items:center;gap:5px">
+        From <input type="datetime-local" id="dtFrom" style="font-size:12px;background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:3px 6px;color:var(--ink)" />
+      </label>
+      <label style="font-size:12px;color:var(--muted);display:flex;align-items:center;gap:5px">
+        To <input type="datetime-local" id="dtTo" style="font-size:12px;background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:3px 6px;color:var(--ink)" />
+      </label>
+      <button class="pgbtn" id="dtClear" type="button" style="font-size:12px;padding:3px 10px">Clear</button>
+      <button class="pgbtn del-sel" id="delSelBtn" type="button" style="display:none;background:var(--high);border-color:var(--high);color:#fff">Delete selected (<span id="selCount">0</span>)</button>
+      <button class="pgbtn" id="delAllBtn" type="button" style="color:var(--high);border-color:var(--high)">🗑 Delete all</button>
+    </div>
+  </div>
+  <div class="filters">
+    <label class="search">
+      <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="11" cy="11" r="7" stroke="currentColor" stroke-width="2"/><path d="m20 20-3.2-3.2" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+      <input id="q" type="search" placeholder="Search text" autocomplete="off" />
+    </label>
+    <div class="chips" id="typeChips"></div>
+    <select class="dev" id="devSel" hidden></select>
+  </div>
+  <div class="page-loader" id="loader"><div class="spin"></div>Loading…</div>
+  <div class="log" id="log"></div>
+  <div class="pager" id="pager"></div>
+</div>
+
+<script src="/common.js"></script>
+<script>
+document.getElementById("brand").innerHTML = BRAND_SVG;
+
+/* Text collected from monitored apps: on-screen text (screen_text) and the
+   message being composed (typed_message). Each entry shows the text and when
+   it was captured. */
+const TYPE_META = {
+  screen_text:   { label: "On-screen" },
+  typed_message: { label: "Message" },
+};
+const LOG_TYPES = Object.keys(TYPE_META);
+
+function detailHTML(e) {
+  const p = e.payload || {};
+  const snippet = (p.text || "").replace(/\s+/g, " ").trim();
+  const meta = [
+    p.app ? `<b>${esc(p.app)}</b>` : "",
+    p.chars ? p.chars + " chars" : "",
+    fmt(e.captured_at),
+  ].filter(Boolean).join(" · ");
+  return meta + (snippet ? `<div class="screentext">${esc(snippet)}</div>` : "");
+}
+function searchText(e) {
+  const p = e.payload || {};
+  return [p.app, p.title, p.text, e.type].filter(Boolean).join(" ").toLowerCase();
+}
+
+const filter = { q: "", type: "all", device: getDevice(), page: 1, pageSize: 10 };
+let lastEvents = [];
+const selected = new Set();
+
+function renderChips(events) {
+  const present = new Set(events.filter(e => LOG_TYPES.includes(e.type)).map(e => e.type));
+  const items = [["all", "All"], ...LOG_TYPES.filter(t => present.has(t)).map(t => [t, TYPE_META[t].label])];
+  document.getElementById("typeChips").innerHTML = items.map(([t, lab]) =>
+    `<button class="chip" data-type="${t}" aria-pressed="${filter.type===t}">${lab}</button>`).join("");
+  document.querySelectorAll("#typeChips .chip").forEach(b =>
+    b.onclick = () => { filter.type = b.dataset.type; filter.page = 1; renderChips(lastEvents); renderLog(); });
+}
+function renderDeviceSelect(devices) {
+  const sel = document.getElementById("devSel");
+  if (devices.length <= 1) { sel.hidden = true; return; }
+  sel.hidden = false;
+  sel.innerHTML = `<option value="all">All devices</option>` +
+    devices.map(d => `<option value="${esc(d.device_id)}">${esc(d.device_id)}</option>`).join("");
+  sel.value = devices.some(d => d.device_id === filter.device) ? filter.device : "all";
+  sel.onchange = () => { filter.device = sel.value; setDevice(sel.value); filter.page = 1; renderLog(); };
+}
+function renderLog() {
+  const rows = lastEvents.filter(e => {
+    if (!LOG_TYPES.includes(e.type)) return false;
+    if (filter.type !== "all" && e.type !== filter.type) return false;
+    if (filter.device && filter.device !== "all" && e.device_id !== filter.device) return false;
+    if (filter.q && !searchText(e).includes(filter.q)) return false;
+    return true;
+  });
+  const total = rows.length;
+  const pages = Math.max(1, Math.ceil(total / filter.pageSize));
+  if (filter.page > pages) filter.page = pages;
+  if (filter.page < 1) filter.page = 1;
+  const start = (filter.page - 1) * filter.pageSize;
+  const pageRows = rows.slice(start, start + filter.pageSize);
+  document.getElementById("logHint").textContent = total ? total + " total" : "";
+  document.getElementById("log").innerHTML = pageRows.length
+    ? pageRows.map(e => `<div class="row txt-row" data-uuid="${esc(e.uuid)}">
+        <input class="row-chk" type="checkbox" data-uuid="${esc(e.uuid)}" ${selected.has(e.uuid) ? "checked" : ""} aria-label="Select" />
+        <div class="when num" title="${fmt(e.captured_at)}">${ago(e.captured_at)}</div>
+        <div class="body">
+          <div class="tp"><span class="d d-${esc(e.type)}"></span>${esc(TYPE_META[e.type]?.label || e.type)}</div>
+          <div class="det">${detailHTML(e)}</div>
+        </div>
+        <div class="dev">${esc(e.device_id)}</div>
+        <button class="row-del" data-uuid="${esc(e.uuid)}" type="button" title="Delete">✕</button>
+      </div>`).join("")
+    : '<div class="empty-state">No text captured yet. Try a different filter, or run the agent and sync.</div>';
+  document.querySelectorAll(".row-chk").forEach(cb => {
+    cb.onchange = () => { cb.checked ? selected.add(cb.dataset.uuid) : selected.delete(cb.dataset.uuid); updateSelUI(); };
+  });
+  document.querySelectorAll(".row-del").forEach(btn => {
+    btn.onclick = () => deleteEvents([btn.dataset.uuid]);
+  });
+  renderPager(total, pages, start, pageRows.length);
+}
+function renderPager(total, pages, start, count) {
+  const el = document.getElementById("pager");
+  if (!total) { el.innerHTML = ""; return; }
+  el.innerHTML = `
+    <div class="pginfo num">Showing ${start + 1}–${start + count} of ${total}</div>
+    <div class="pgctl">
+      <button class="pgbtn" id="pgPrev" type="button" ${filter.page <= 1 ? "disabled" : ""}>Previous</button>
+      <span class="pginfo num">Page ${filter.page} / ${pages}</span>
+      <button class="pgbtn" id="pgNext" type="button" ${filter.page >= pages ? "disabled" : ""}>Next</button>
+      <select class="pp" id="pgSize" aria-label="Rows per page">
+        ${[10, 25, 50].map(n => `<option value="${n}" ${n === filter.pageSize ? "selected" : ""}>${n} / page</option>`).join("")}
+      </select>
+    </div>`;
+  document.getElementById("pgPrev").onclick = () => { if (filter.page > 1) { filter.page--; renderLog(); } };
+  document.getElementById("pgNext").onclick = () => { if (filter.page < pages) { filter.page++; renderLog(); } };
+  document.getElementById("pgSize").onchange = (e) => { filter.pageSize = +e.target.value; filter.page = 1; renderLog(); };
+}
+document.getElementById("q").addEventListener("input", (ev) => {
+  filter.q = ev.target.value.trim().toLowerCase(); filter.page = 1; renderLog();
+});
+
+function updateSelUI() {
+  const btn = document.getElementById("delSelBtn");
+  const count = selected.size;
+  btn.style.display = count ? "inline-flex" : "none";
+  document.getElementById("selCount").textContent = count;
+}
+
+async function deleteEvents(uuids) {
+  if (!uuids.length) return;
+  if (!(await uiConfirm(`Delete ${uuids.length} message${uuids.length > 1 ? "s" : ""}?`, { ok: "Delete", danger: true }))) return;
+  try {
+    const r = await fetch(uuids.length === 1
+      ? `/api/events/${uuids[0]}`
+      : "/api/events",
+      {
+        method: "DELETE",
+        headers: { "content-type": "application/json" },
+        body: uuids.length > 1 ? JSON.stringify({ uuids }) : undefined,
+      });
+    if (!r.ok) throw new Error("delete failed");
+    uuids.forEach(u => selected.delete(u));
+    updateSelUI();
+    await load();
+  } catch (e) { alert("Delete failed: " + e.message); }
+}
+
+document.getElementById("delSelBtn").onclick = () => deleteEvents([...selected]);
+
+document.getElementById("delAllBtn").onclick = async () => {
+  const device = getDevice();
+  const label = device && device !== "all" ? "all messages for this device" : "ALL messages";
+  if (!(await uiConfirm(`Permanently delete ${label}? This cannot be undone.`, { ok: "Delete all", danger: true }))) return;
+  const r = await fetch("/api/events", { method: "DELETE", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ all: true, device }) });
+  if (r.ok) { document.getElementById("log").innerHTML = '<div class="empty-state">No text captured yet. Try a different filter, or run the agent and sync.</div>'; document.getElementById("logHint").textContent = "0 total"; }
+};
+
+async function sendCommand(type, btn) {
+  const note = document.getElementById("cmdNote");
+  const orig = btn ? btn.innerHTML : null;
+  if (btn) { btn.disabled = true; btn.innerHTML = { sync: "Syncing…" }[type] || "Working…"; }
+  const restore = () => { if (btn) { btn.disabled = false; btn.innerHTML = orig; } };
+  try {
+    const r = await fetch("/api/command", {
+      method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ type, deviceId: getDevice() === "all" ? null : getDevice() }),
+    });
+    if (!r.ok) throw new Error("request failed");
+    let n = 0; const t = setInterval(() => { load(); if (++n >= 6) clearInterval(t); }, 4000);
+    setTimeout(restore, 8000);
+  } catch (e) { note.textContent = "Couldn't send: " + e.message; restore(); }
+}
+document.getElementById("syncBtn").onclick = (e) => sendCommand("sync", e.currentTarget);
+
+function dateParams() {
+  const from = document.getElementById("dtFrom")?.value;
+  const to = document.getElementById("dtTo")?.value;
+  const p = new URLSearchParams();
+  if (from) p.set("from", new Date(from).toISOString());
+  if (to) { const d = new Date(to); d.setSeconds(59,999); p.set("to", d.toISOString()); }
+  return p.toString() ? "&" + p.toString() : "";
+}
+document.getElementById("dtFrom").addEventListener("change", () => { filter.page = 1; load(); });
+document.getElementById("dtTo").addEventListener("change", () => { filter.page = 1; load(); });
+document.getElementById("dtClear").onclick = () => {
+  document.getElementById("dtFrom").value = "";
+  document.getElementById("dtTo").value = "";
+  filter.page = 1; load();
+};
+
+async function load() {
+  const loader = document.getElementById("loader");
+  if (loader) loader.style.display = "flex";
+  document.getElementById("log").innerHTML = "";
+  try {
+    const [stats, events] = await Promise.all([
+      fetch("/api/stats").then(r => r.json()),
+      Promise.all([
+        fetch("/api/events?type=typed_message&limit=500" + dateParams()).then(r => r.json()),
+        fetch("/api/events?type=screen_text&limit=500" + dateParams()).then(r => r.json()),
+      ]).then(([msgs, texts]) => [...msgs, ...texts].sort((a,b) => new Date(b.received_at) - new Date(a.received_at))),
+    ]);
+    lastEvents = events;
+    renderChips(events);
+    renderDeviceSelect(stats.devices);
+    renderLog();
+  } catch (err) {
+    document.getElementById("log").innerHTML = `<div class="empty-state">Can't reach the receiver: ${esc(err.message)}</div>`;
+  } finally {
+    if (loader) loader.style.display = "none";
+  }
+}
+load();
+setInterval(load, window.__refreshMs || 1800000);
+</script>
+</body>
+</html>

@@ -1,0 +1,230 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Performance Monitor</title>
+<link rel="stylesheet" href="/style.css" />
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <div class="top-left">
+      <a href="/" class="brand"><span id="brand"></span> Performance Monitor</a>
+    </div>
+    <button class="theme" id="theme" type="button" aria-label="Change theme"></button>
+  </div>
+
+  <div id="permbanner"></div>
+  <div id="hero"></div>
+
+  <div class="sec"><h2>Device health</h2><span class="hint" id="sysHint"></span></div>
+  <div id="system"></div>
+</div>
+
+<script src="/common.js"></script>
+<script>
+document.getElementById("brand").innerHTML = BRAND_SVG;
+
+/* ---- device verdict (the hero) ---- */
+function verdict({ perm, sys, lastReceived }) {
+  const permBad = perm?.payload?.results?.some(r => r.status === "denied" || r.status === "partial");
+  const pressure = sys?.payload?.pressure?.level;
+  const staleMin = lastReceived ? (Date.now() - new Date(lastReceived)) / 60000 : Infinity;
+  if (permBad || pressure === "high" || staleMin > 90) return { word: "Needs attention", cls: "s-high", color: "var(--high)" };
+  if (pressure === "elevated" || staleMin > 20) return { word: "Keeping watch", cls: "s-warn", color: "var(--warn)" };
+  return { word: "All quiet", cls: "s-ok", color: "var(--ok)" };
+}
+function hchip(lab, val, color) {
+  return `<span class="hchip"><span class="d" style="background:${color}"></span><span class="lab">${esc(lab)}</span> <span class="val num">${esc(val)}</span></span>`;
+}
+function renderHero(stats, events) {
+  const sys = events.find(e => e.type === "system_stats");
+  const perm = events.find(e => e.type === "permission_check");
+  const v = verdict({ perm, sys, lastReceived: stats.lastReceived });
+  const device = stats.devices[0]?.device_id || "device";
+  const chips = [];
+  if (sys) {
+    const p = sys.payload;
+    chips.push(hchip("CPU", Math.round(p.load?.currentLoad||0) + "%", p.load?.currentLoad >= 85 ? "var(--high)" : p.load?.currentLoad >= 70 ? "var(--warn)" : "var(--ok)"));
+    chips.push(hchip("RAM", Math.round(p.mem?.usedPct||0) + "%", p.mem?.usedPct >= 90 ? "var(--high)" : p.mem?.usedPct >= 80 ? "var(--warn)" : "var(--ok)"));
+  }
+  chips.push(hchip("Events", stats.totalEvents, "var(--brand)"));
+  document.getElementById("hero").innerHTML = `
+    <div class="hero">
+      <span class="pulse" style="background:${v.color};color:${v.color}"></span>
+      <div class="hero-main">
+        <div class="hero-eyebrow">System health · <b>${esc(device)}</b></div>
+        <div class="hero-status"><h1 class="${v.cls}">${v.word}</h1></div>
+        <div class="hero-sub">Last activity ${ago(stats.lastReceived)} · ${stats.devices.length} device${stats.devices.length===1?'':'s'} connected</div>
+      </div>
+      <div class="hero-chips">${chips.join("")}</div>
+    </div>`;
+}
+
+function renderPermBanner(events) {
+  const el = document.getElementById("permbanner");
+  const e = events.find(x => x.type === "permission_check");
+  const bad = (e?.payload?.results || []).filter(r => r.status === "denied" || r.status === "partial");
+  if (!bad.length) { el.innerHTML = ""; return; }
+  const nodePath = e.payload?.nodePath || "";
+  const urls = bad.map(r => r.settingsUrl).filter(Boolean);
+  el.innerHTML = `<div class="alert">
+    <b>Permission needed</b> — some activity isn't being captured yet.
+    <ul>${bad.map(r => `<li>${esc(r.label)}: ${esc(r.detail)}</li>`).join("")}</ul>
+    <div class="grantrow">
+      <button class="grantbtn" id="grantBtn" type="button">Grant permissions</button>
+      ${nodePath ? `<code id="npath">${esc(nodePath)}</code>
+        <button class="copyb" id="copyPath" type="button">Copy path</button>` : ""}
+    </div>
+    <div class="granthint">macOS won't let a click flip these switches — this copies the path and
+      opens the panes, then you switch them on there. On the child's Mac you can run
+      <code>npm run grant</code> to do the same from the terminal. (Windows needs no permission.)</div>
+  </div>`;
+  const copyPath = () => { if (nodePath) navigator.clipboard?.writeText(nodePath); };
+  const openPane = (url) => {
+    const a = document.createElement("a"); a.href = url; a.style.display = "none";
+    document.body.appendChild(a); a.click(); a.remove();
+  };
+  const gb = document.getElementById("grantBtn");
+  gb.onclick = () => {
+    copyPath();
+    urls.forEach((u, i) => setTimeout(() => openPane(u), i * 400));
+    gb.textContent = "Path copied · opening settings…";
+    setTimeout(() => (gb.textContent = "Grant permissions"), 2600);
+  };
+  const cp = document.getElementById("copyPath");
+  if (cp) cp.onclick = () => { copyPath(); cp.textContent = "Copied"; setTimeout(() => (cp.textContent = "Copy path"), 1500); };
+}
+
+const LEVEL_LABEL = { ok:"All healthy", elevated:"Under load", high:"Struggling" };
+
+/* ---- Task-Manager-style scrolling line graphs, drawn on <canvas> ---- */
+function drawGraph(canvas, points, { max = 100, color = "#2dd4bf" } = {}) {
+  const dpr = window.devicePixelRatio || 1;
+  const w = canvas.clientWidth, h = canvas.clientHeight;
+  if (!w || !h) return;
+  if (canvas.width !== w * dpr || canvas.height !== h * dpr) {
+    canvas.width = w * dpr; canvas.height = h * dpr;
+  }
+  const ctx = canvas.getContext("2d");
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, w, h);
+
+  // gridlines at 0/25/50/75/100%
+  ctx.strokeStyle = getComputedStyle(canvas).getPropertyValue("--line-2") || "#1a2330";
+  ctx.lineWidth = 1;
+  for (let i = 0; i <= 4; i++) {
+    const y = (h * i) / 4;
+    ctx.beginPath(); ctx.moveTo(0, y + 0.5); ctx.lineTo(w, y + 0.5); ctx.stroke();
+  }
+  if (!points.length) return;
+
+  const n = Math.max(points.length, 2);
+  const stepX = w / (n - 1);
+  const toY = (v) => h - (Math.max(0, Math.min(max, v)) / max) * h;
+  const padded = points.length < n ? Array(n - points.length).fill(points[0] ?? 0).concat(points) : points;
+
+  // filled area under the line
+  ctx.beginPath();
+  ctx.moveTo(0, toY(padded[0]));
+  padded.forEach((v, i) => ctx.lineTo(i * stepX, toY(v)));
+  ctx.lineTo(w, h); ctx.lineTo(0, h); ctx.closePath();
+  const grad = ctx.createLinearGradient(0, 0, 0, h);
+  grad.addColorStop(0, color + "55"); grad.addColorStop(1, color + "05");
+  ctx.fillStyle = grad; ctx.fill();
+
+  // the line itself
+  ctx.beginPath();
+  padded.forEach((v, i) => (i === 0 ? ctx.moveTo(i * stepX, toY(v)) : ctx.lineTo(i * stepX, toY(v))));
+  ctx.strokeStyle = color; ctx.lineWidth = 1.75; ctx.lineJoin = "round"; ctx.stroke();
+}
+
+const HISTORY_LEN = 60; // ~2min at a 2s sample rate
+function graphPanel(id, label, valueStr, color) {
+  return `<div class="gpanel">
+    <div class="gph"><span class="glab">${label}</span><span class="gval num" id="${id}-val" style="color:${color}">${valueStr}</span></div>
+    <canvas id="${id}-cv" class="gcanvas"></canvas>
+  </div>`;
+}
+
+function renderSystem(systemEvents) {
+  const el = document.getElementById("system");
+  // systemEvents arrives newest-first; make it chronological for the graphs.
+  const chrono = systemEvents.slice(0, HISTORY_LEN).reverse();
+  const e = chrono[chrono.length - 1];
+  document.getElementById("sysHint").textContent = e ? "live · updated " + ago(e.captured_at) : "";
+  if (!e) { el.innerHTML = '<div class="panel"><div class="empty">No device metrics yet.</div></div>'; return; }
+  const p = e.payload || {};
+  const lvl = p.pressure?.level || "ok";
+  const disk = p.disks?.[0];
+  const swapTotal = p.mem?.swapTotalMB || 0;
+  const cache = p.cpu?.cache || {};
+  const cacheStr = [cache.l2 && "L2 "+mib(cache.l2)+" MB", cache.l3 && "L3 "+mib(cache.l3)+" MB"].filter(Boolean).join(" · ");
+  const cores = (p.load?.perCore || []).length;
+
+  const cpuHist = chrono.map(x => x.payload?.load?.currentLoad ?? 0);
+  const memHist = chrono.map(x => x.payload?.mem?.usedPct ?? 0);
+  const diskHist = chrono.map(x => x.payload?.disks?.[0]?.usePct ?? 0);
+  const swapHist = swapTotal ? chrono.map(x => (100 * (x.payload?.mem?.swapUsedMB ?? 0)) / swapTotal) : [];
+
+  const coreRows = (p.load?.perCore || []).map((pct, i) =>
+    `<div class="core"><span class="corelab">${i}</span><div class="mb"><div class="mf" style="width:${Math.max(0,Math.min(100,pct))}%"></div></div><span class="num coreval">${pct}%</span></div>`
+  ).join("");
+
+  const reasons = (p.pressure?.reasons || []).map(r => `<span class="rchip">${esc(r)}</span>`).join("");
+  const procs = (p.topProcesses || []).map(pr =>
+    `<div class="pr"><span>${esc(pr.name)}</span><span class="num">${pr.cpuPct.toFixed(0)}% CPU · ${pr.memPct.toFixed(0)}% RAM</span></div>`).join("");
+
+  el.innerHTML = `<div class="panel">
+    <div class="ph">
+      <span class="title">${esc(p.cpu?.model || "Device")}</span>
+      <span class="badge b-${lvl}">${LEVEL_LABEL[lvl] || lvl}</span>
+    </div>
+    <div class="meta">${p.cpu?.physicalCores || "?"} cores${cacheStr ? " · " + cacheStr : ""} · up ${Math.round((p.uptimeSec||0)/3600)}h</div>
+    ${reasons ? `<div class="reasons">${reasons}</div>` : ""}
+
+    <div class="graphs">
+      ${graphPanel("g-cpu", "CPU", Math.round(p.load?.currentLoad ?? 0) + "%", "#2dd4bf")}
+      ${graphPanel("g-mem", "Memory", Math.round(p.mem?.usedPct ?? 0) + "% · " + gb(p.mem?.usedMB||0) + "/" + gb(p.mem?.totalMB||0) + " GB", "#60a5fa")}
+      ${disk ? graphPanel("g-disk", "Disk " + esc(disk.mount), Math.round(disk.usePct) + "% · " + disk.usedGB + "/" + disk.sizeGB + " GB", "#f59e0b") : ""}
+      ${swapTotal ? graphPanel("g-swap", "Swap", gb(p.mem.swapUsedMB) + "/" + gb(swapTotal) + " GB", "#fb7185") : ""}
+    </div>
+
+    ${cores ? `<div class="sec" style="padding-top:18px"><h2>Per-core</h2></div><div class="cores">${coreRows}</div>` : ""}
+
+    <div class="sec" style="padding-top:18px"><h2>Top processes</h2></div>
+    <div class="procs">${procs}</div>
+  </div>`;
+
+  requestAnimationFrame(() => {
+    drawGraph(document.getElementById("g-cpu-cv"), cpuHist, { max: 100, color: "#2dd4bf" });
+    drawGraph(document.getElementById("g-mem-cv"), memHist, { max: 100, color: "#60a5fa" });
+    if (disk) drawGraph(document.getElementById("g-disk-cv"), diskHist, { max: 100, color: "#f59e0b" });
+    if (swapTotal) drawGraph(document.getElementById("g-swap-cv"), swapHist, { max: 100, color: "#fb7185" });
+  });
+}
+
+let systemHistory = []; // newest-first, capped — survives across polls so the graph doesn't reset
+async function load() {
+  try {
+    const [stats, sysEvents, recent] = await Promise.all([
+      fetch("/api/stats").then(r => r.json()),
+      fetch(`/api/events?limit=${HISTORY_LEN}&type=system_stats`).then(r => r.json()).catch(() => []),
+      fetch("/api/events?limit=120").then(r => r.json()).catch(() => []),
+    ]);
+    if (sysEvents.length) systemHistory = sysEvents;
+    renderPermBanner([...systemHistory, ...recent]);
+    renderHero(stats, [...systemHistory, ...recent]);
+    renderSystem(systemHistory);
+  } catch (err) {
+    document.getElementById("hero").innerHTML =
+      `<div class="hero"><div class="hero-main"><div class="hero-status"><h1 class="s-high">Can't reach the receiver</h1></div><div class="hero-sub">${esc(err.message)}</div></div></div>`;
+  }
+}
+load();
+setInterval(load, 2000);
+window.addEventListener("resize", () => renderSystem(systemHistory));
+</script>
+</body>
+</html>

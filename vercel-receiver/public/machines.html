@@ -1,0 +1,286 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Performance Monitor — Machines</title>
+<link rel="stylesheet" href="/style.css" />
+<style>
+.mcard { border:1px solid var(--line); border-radius:10px; padding:18px 20px; display:flex; flex-direction:column; gap:10px; background:var(--card); }
+.mcard-top { display:flex; align-items:center; gap:12px; }
+.mcard-dot { width:12px; height:12px; border-radius:50%; flex:none; }
+.mcard-title { font-weight:700; font-size:16px; }
+.mcard-sub { font-size:12px; color:var(--muted); margin-top:2px; }
+.mcard-stats { display:flex; gap:18px; flex-wrap:wrap; font-size:13px; }
+.mcard-stat { display:flex; flex-direction:column; gap:2px; }
+.mcard-stat .label { font-size:11px; color:var(--muted); text-transform:uppercase; letter-spacing:.04em; }
+.mcard-stat .val { font-weight:600; }
+.mcard-links { display:flex; gap:8px; flex-wrap:wrap; margin-top:4px; }
+.mcard-links a { font-size:12px; padding:4px 10px; border:1px solid var(--line); border-radius:6px; color:var(--brand); text-decoration:none; }
+.mcard-links a:hover { background:var(--brand); color:#fff; }
+.mcard-actions { display:flex; gap:8px; flex-wrap:wrap; }
+.mcard-actions .updbtn { background:var(--brand); color:#fff; border-color:var(--brand); font-size:12px; padding:4px 10px; }
+.mcard-actions .updbtn:hover:not(:disabled) { opacity:.85; }
+.mcard-actions .rstbtn { font-size:12px; padding:4px 10px; }
+.mgrid { display:grid; grid-template-columns:repeat(auto-fill,minmax(320px,1fr)); gap:16px; }
+.pgctl { display:flex; align-items:center; gap:8px; margin-top:16px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <div class="top-left">
+      <a href="/" class="brand"><span id="brand"></span> Performance Monitor</a>
+      <nav class="pagenav">
+        <a href="/">Overview</a>
+        <a href="/screenshots">Cap</a>
+        <a href="/text">Text</a>
+        <a href="/information">Activity</a>
+        <a href="/machines" class="active">Machines</a>
+      </nav>
+    </div>
+    <div class="top-right">
+      <button class="theme" id="theme" type="button" aria-label="Change theme"></button>
+    </div>
+  </div>
+
+  <div class="sec"><h2>Machines</h2><span class="hint" id="hint"></span></div>
+  <div class="mgrid" id="grid"></div>
+  <div class="pgctl" id="pager"></div>
+
+  <div class="sec" style="margin-top:32px"><h2>Server Config</h2><span class="hint" id="cfgHint"></span></div>
+  <div id="cfgGrid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:12px"></div>
+
+  <!-- Edit modal -->
+  <div id="cfgModal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:100;align-items:center;justify-content:center">
+    <div style="background:var(--card);border:1px solid var(--line);border-radius:14px;padding:24px 28px;width:min(440px,90vw);display:flex;flex-direction:column;gap:14px">
+      <h3 id="cfgModalTitle" style="margin:0;font-size:16px"></h3>
+      <div style="font-size:12px;color:var(--muted)" id="cfgModalDesc"></div>
+      <input id="cfgModalInput" type="text" style="font-family:monospace;font-size:13px;background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:8px 12px;color:var(--ink);width:100%;box-sizing:border-box" placeholder="New value…" />
+      <div style="display:flex;gap:8px;justify-content:flex-end">
+        <button class="pgbtn" id="cfgModalCancel" type="button">Cancel</button>
+        <button class="pgbtn" id="cfgModalReset" type="button" style="color:var(--warn);border-color:var(--warn)">Reset to env</button>
+        <button class="pgbtn" id="cfgModalSave" type="button" style="background:var(--brand);border-color:var(--brand);color:#fff">Save</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="/common.js"></script>
+<script>
+document.getElementById("brand").innerHTML = BRAND_SVG;
+
+const PAGE_SIZE = 10;
+let all = [], page = 1;
+
+function statusColor(d) {
+  const staleMin = d.last_seen ? (Date.now() - new Date(d.last_seen)) / 60000 : Infinity;
+  if (staleMin > 90) return "var(--high)";
+  if (staleMin > 20) return "var(--warn)";
+  return "var(--ok)";
+}
+function statusLabel(d) {
+  const staleMin = d.last_seen ? (Date.now() - new Date(d.last_seen)) / 60000 : Infinity;
+  if (staleMin > 90) return "Offline";
+  if (staleMin > 20) return "Idle";
+  return "Online";
+}
+
+function renderGrid() {
+  const el = document.getElementById("grid");
+  const pages = Math.max(1, Math.ceil(all.length / PAGE_SIZE));
+  if (page > pages) page = pages;
+  const slice = all.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
+  document.getElementById("hint").textContent = all.length + " machine" + (all.length === 1 ? "" : "s");
+
+  if (!slice.length) {
+    el.innerHTML = '<div class="empty">No machines yet. Install the agent and point it at this receiver.</div>';
+    document.getElementById("pager").innerHTML = "";
+    return;
+  }
+
+  el.innerHTML = slice.map(d => {
+    const id = d.device_id;
+    const label = d.label || id;
+    const color = statusColor(d);
+    const status = statusLabel(d);
+    const platform = d.platform || "unknown";
+    const events = (d.events || 0).toLocaleString();
+    const firstSeen = d.first_seen ? fmt(d.first_seen) : "—";
+    const lastSeen = d.last_seen ? ago(d.last_seen) : "—";
+    return `<div class="mcard">
+      <div class="mcard-top">
+        <span class="mcard-dot" style="background:${color}"></span>
+        <div>
+          <div class="mcard-title">${esc(label)}</div>
+          <div class="mcard-sub">${esc(id)} · ${esc(platform)} · ${status}</div>
+        </div>
+      </div>
+      <div class="mcard-stats">
+        <div class="mcard-stat"><span class="label">Events</span><span class="val">${events}</span></div>
+        <div class="mcard-stat"><span class="label">Last seen</span><span class="val">${lastSeen}</span></div>
+        <div class="mcard-stat"><span class="label">First seen</span><span class="val">${firstSeen}</span></div>
+      </div>
+      <div class="mcard-links">
+        <a href="/screenshots?device=${encodeURIComponent(id)}">Cap</a>
+        <a href="/text?device=${encodeURIComponent(id)}">Text</a>
+        <a href="/information?device=${encodeURIComponent(id)}">Activity</a>
+        <a href="/?device=${encodeURIComponent(id)}">Overview</a>
+      </div>
+      <div class="mcard-actions">
+        <button class="pgbtn updbtn" data-device="${esc(id)}" title="Update agent to latest release">⬆ Update</button>
+        <button class="pgbtn rstbtn" data-device="${esc(id)}" title="Restart agent process">↺ Restart</button>
+      </div>
+    </div>`;
+  }).join("");
+
+  const pager = document.getElementById("pager");
+  if (pages <= 1) { pager.innerHTML = ""; return; }
+  pager.innerHTML = `
+    <button class="pgbtn" id="pgPrev" ${page <= 1 ? "disabled" : ""}>Previous</button>
+    <span class="pginfo num">Page ${page} / ${pages}</span>
+    <button class="pgbtn" id="pgNext" ${page >= pages ? "disabled" : ""}>Next</button>`;
+  document.getElementById("pgPrev").onclick = () => { if (page > 1) { page--; renderGrid(); } };
+  document.getElementById("pgNext").onclick = () => { if (page < pages) { page++; renderGrid(); } };
+}
+
+async function load() {
+  try {
+    const res = await fetch("/api/devices").then(r => r.json());
+    all = Array.isArray(res) ? res : [];
+    renderGrid();
+  } catch (err) {
+    document.getElementById("grid").innerHTML = `<div class="empty-state">Can't reach the receiver: ${esc(err.message)}</div>`;
+  }
+}
+
+// ── Config editor ──────────────────────────────────────────────
+let cfgMeta = [];
+const SOURCE_LABEL = { db: "DB (overrides env)", env: "env var", missing: "⚠ not set" };
+const SOURCE_COLOR = { db: "var(--ok)", env: "var(--muted)", missing: "var(--high)" };
+
+const BOOL_KEYS = new Set(["AGENT_STORE_EVENTS", "AGENT_STORE_SCREENSHOTS"]);
+const BOOL_LABELS = { AGENT_STORE_EVENTS: "Store activity & messages on server", AGENT_STORE_SCREENSHOTS: "Store screenshots on server" };
+const KEY_LABELS = { DASHBOARD_REFRESH_SECONDS: "Dashboard refresh interval (seconds, default 1800 = 30 min)" };
+
+function renderConfig() {
+  const el = document.getElementById("cfgGrid");
+  document.getElementById("cfgHint").textContent = `${cfgMeta.length} keys`;
+  if (!cfgMeta.length) { el.innerHTML = '<div class="empty-state">Could not load config.</div>'; return; }
+  el.innerHTML = cfgMeta.map(c => {
+    if (BOOL_KEYS.has(c.key) && !c.readonly) {
+      const isOn = !c.preview || c.preview === "true";
+      return `<div class="mcard" style="gap:8px">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px">
+          <span style="font-weight:700;font-family:monospace;font-size:13px">${esc(c.key)}</span>
+          <span style="font-size:11px;color:${SOURCE_COLOR[c.source]}">${SOURCE_LABEL[c.source]}</span>
+        </div>
+        <div style="font-size:13px;color:var(--text)">${BOOL_LABELS[c.key] || c.key}</div>
+        ${c.updatedAt ? `<div style="font-size:11px;color:var(--muted)">Updated ${ago(c.updatedAt)}</div>` : ''}
+        <label style="display:flex;align-items:center;gap:10px;cursor:pointer;margin-top:4px">
+          <span style="font-size:13px;color:var(--muted)">${isOn ? "Enabled" : "Disabled"}</span>
+          <input type="checkbox" class="cfg-toggle" data-key="${esc(c.key)}" ${isOn ? "checked" : ""} style="width:18px;height:18px;cursor:pointer;accent-color:var(--accent)">
+        </label>
+      </div>`;
+    }
+    return `<div class="mcard" style="gap:8px">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px">
+        <span style="font-weight:700;font-family:monospace;font-size:13px">${esc(c.key)}</span>
+        <span style="font-size:11px;color:${SOURCE_COLOR[c.source]}">${c.readonly ? "env only (bootstrap)" : SOURCE_LABEL[c.source]}</span>
+      </div>
+      ${KEY_LABELS[c.key] ? `<div style="font-size:12px;color:var(--muted);margin-bottom:2px">${KEY_LABELS[c.key]}</div>` : ''}
+      <div style="font-family:monospace;font-size:12px;color:var(--muted);word-break:break-all">${c.preview ? esc(c.preview) : '<em style="opacity:.5">not set</em>'}</div>
+      ${c.updatedAt ? `<div style="font-size:11px;color:var(--muted)">Updated ${ago(c.updatedAt)}</div>` : ''}
+      ${!c.readonly ? `<div style="display:flex;gap:6px;margin-top:4px">
+        <button class="pgbtn cfg-edit" data-key="${esc(c.key)}" data-sensitive="${c.sensitive}" type="button">✏ Edit</button>
+        ${c.source === 'db' ? `<button class="pgbtn cfg-reset" data-key="${esc(c.key)}" type="button" style="color:var(--warn);border-color:var(--warn)">↩ Reset to env</button>` : ''}
+      </div>` : `<div style="font-size:11px;color:var(--muted);margin-top:4px">Set in Vercel env vars — cannot be overridden via DB</div>`}
+    </div>`;
+  }).join("");
+  el.querySelectorAll(".cfg-edit").forEach(btn => btn.onclick = () => openCfgModal(btn.dataset.key, btn.dataset.sensitive === "true"));
+  el.querySelectorAll(".cfg-reset").forEach(btn => btn.onclick = () => resetCfgKey(btn.dataset.key));
+  el.querySelectorAll(".cfg-toggle").forEach(cb => cb.onchange = async () => {
+    const key = cb.dataset.key;
+    const val = cb.checked ? "true" : "false";
+    cb.disabled = true;
+    try {
+      await fetch(`/api/config/${encodeURIComponent(key)}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ value: val }) });
+      await loadConfig();
+    } catch { cb.disabled = false; }
+  });
+}
+
+async function loadConfig() {
+  try { cfgMeta = await fetch("/api/config").then(r => r.json()); renderConfig(); }
+  catch { document.getElementById("cfgGrid").innerHTML = '<div class="empty-state">Failed to load config.</div>'; }
+}
+
+let _editingKey = "";
+function openCfgModal(key, sensitive) {
+  _editingKey = key;
+  document.getElementById("cfgModalTitle").textContent = "Edit " + key;
+  document.getElementById("cfgModalDesc").textContent = sensitive ? "Value is sensitive — will be masked in the UI after saving." : "";
+  const inp = document.getElementById("cfgModalInput");
+  inp.type = sensitive ? "password" : "text";
+  inp.value = "";
+  inp.placeholder = sensitive ? "Enter new value" : "New value";
+  document.getElementById("cfgModal").style.display = "flex";
+  inp.focus();
+}
+document.getElementById("cfgModalCancel").onclick = () => { document.getElementById("cfgModal").style.display = "none"; };
+document.getElementById("cfgModalReset").onclick = () => { document.getElementById("cfgModal").style.display = "none"; resetCfgKey(_editingKey); };
+document.getElementById("cfgModalSave").onclick = async () => {
+  const val = document.getElementById("cfgModalInput").value.trim();
+  if (!val) { document.getElementById("cfgModal").style.display = "none"; return; }
+  await fetch(`/api/config/${encodeURIComponent(_editingKey)}`, {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ value: val })
+  });
+  document.getElementById("cfgModal").style.display = "none";
+  loadConfig();
+};
+document.addEventListener("keydown", e => { if (e.key === "Escape") document.getElementById("cfgModal").style.display = "none"; });
+
+async function resetCfgKey(key) {
+  if (!(await uiConfirm(`Remove DB override for ${key}?\nWill fall back to the env var.`, { ok: "Reset", danger: true }))) return;
+  await fetch(`/api/config/${encodeURIComponent(key)}`, { method: "DELETE" });
+  loadConfig();
+}
+
+// Update / Restart buttons on machine cards
+document.getElementById("machines").addEventListener("click", async e => {
+  const upd = e.target.closest(".updbtn");
+  const rst = e.target.closest(".rstbtn");
+  if (!upd && !rst) return;
+  const btn = upd ?? rst;
+  const deviceId = btn.dataset.device;
+  const type = upd ? "update" : "restart";
+  const label = upd ? "Update" : "Restart";
+  const msg = upd
+    ? `Send update command to "${deviceId}"?\nThe agent will download the latest release and restart.`
+    : `Restart agent on "${deviceId}"? It comes back automatically.`;
+  if (!(await uiConfirm(msg, { ok: label, danger: !upd }))) return;
+  btn.disabled = true;
+  btn.textContent = upd ? "Updating…" : "Restarting…";
+  try {
+    const r = await fetch("/api/command", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ type, deviceId }),
+    });
+    if (!r.ok) throw new Error(await r.text());
+    btn.textContent = upd ? "⬆ Sent!" : "↺ Sent!";
+  } catch (err) {
+    btn.textContent = label;
+    alert("Error: " + err.message);
+  } finally {
+    btn.disabled = false;
+    setTimeout(() => { btn.textContent = upd ? "⬆ Update" : "↺ Restart"; }, 3000);
+  }
+});
+
+load();
+loadConfig();
+setInterval(load, window.__refreshMs || 1800000);
+</script>
+</body>
+</html>

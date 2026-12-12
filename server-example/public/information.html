@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Performance Monitor</title>
+<link rel="stylesheet" href="/style.css" />
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <div class="top-left">
+      <a href="/" class="brand"><span id="brand"></span> Performance Monitor</a>
+      <nav class="pagenav">
+        <a href="/">Overview</a>
+        <a href="/screenshots">Screenshots</a>
+        <a href="/text">Text</a>
+        <a href="/information" class="active">Activity</a>
+      </nav>
+    </div>
+    <button class="theme" id="theme" type="button" aria-label="Change theme"></button>
+  </div>
+
+  <div class="sec"><h2>Activity</h2><span class="hint" id="logHint"></span></div>
+  <div class="filters">
+    <label class="search">
+      <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="11" cy="11" r="7" stroke="currentColor" stroke-width="2"/><path d="m20 20-3.2-3.2" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+      <input id="q" type="search" placeholder="Search activity" autocomplete="off" />
+    </label>
+    <div class="chips" id="typeChips"></div>
+    <select class="dev" id="devSel" hidden></select>
+  </div>
+  <div class="log" id="log"></div>
+  <div class="pager" id="pager"></div>
+</div>
+
+<script src="/common.js"></script>
+<script>
+document.getElementById("brand").innerHTML = BRAND_SVG;
+
+const TYPE_META = {
+  app_usage:   { label: "Apps" },
+  screenshot:  { label: "Screens" },
+  screen_text: { label: "Text" },
+  typed_message:{ label: "Messages" },
+  notification:{ label: "Alerts" },
+  new_contact: { label: "Contacts" },
+};
+const LOG_TYPES = Object.keys(TYPE_META);
+
+function detailHTML(e) {
+  const p = e.payload || {};
+  if (e.type === "app_usage") return esc(p.app) + (p.title ? ' — ' + esc(p.title) : '');
+  if (e.type === "screenshot") {
+    const img = e.asset_uuid ? `<a href="/assets/img/${e.asset_uuid}" target="_blank">view screenshot</a>` : 'pending upload';
+    return `${esc(p.reason||'interval')} · ${img}`;
+  }
+  if (e.type === "screen_text") {
+    const snippet = (p.text || "").replace(/\s+/g, ' ').trim();
+    return `<b>${esc(p.app || '')}</b>${p.chars ? ' · ' + p.chars + ' chars' : ''}`
+      + (snippet ? `<div class="screentext">${esc(snippet)}</div>` : '');
+  }
+  if (e.type === "typed_message") {
+    const snippet = (p.text || "").replace(/\s+/g, ' ').trim();
+    return `<b>${esc(p.app || '')}</b>${p.chars ? ' · ' + p.chars + ' chars' : ''}`
+      + (snippet ? `<div class="screentext">${esc(snippet)}</div>` : '');
+  }
+  if (e.type === "new_contact") return esc(p.name) + (p.handle ? ' · ' + esc(p.handle) : '');
+  if (e.type === "notification") return (p.app?esc(p.app)+': ':'') + esc(p.title||'') + (p.body?' — '+esc(p.body):'');
+  return esc(JSON.stringify(p)).slice(0,120);
+}
+function searchText(e) {
+  const p = e.payload || {};
+  return [p.app, p.title, p.body, p.subtitle, p.name, p.handle, p.text, e.type].filter(Boolean).join(" ").toLowerCase();
+}
+
+const filter = { q: "", type: "all", device: "all", page: 1, pageSize: 10 };
+let lastEvents = [];
+
+function renderChips(events) {
+  const present = new Set(events.filter(e => LOG_TYPES.includes(e.type)).map(e => e.type));
+  const items = [["all", "All"], ...LOG_TYPES.filter(t => present.has(t)).map(t => [t, TYPE_META[t].label])];
+  document.getElementById("typeChips").innerHTML = items.map(([t, lab]) =>
+    `<button class="chip" data-type="${t}" aria-pressed="${filter.type===t}">${lab}</button>`).join("");
+  document.querySelectorAll("#typeChips .chip").forEach(b =>
+    b.onclick = () => { filter.type = b.dataset.type; filter.page = 1; renderChips(lastEvents); renderLog(); });
+}
+function renderDeviceSelect(devices) {
+  const sel = document.getElementById("devSel");
+  if (devices.length <= 1) { sel.hidden = true; return; }
+  sel.hidden = false;
+  sel.innerHTML = `<option value="all">All devices</option>` +
+    devices.map(d => `<option value="${esc(d.device_id)}">${esc(d.device_id)}</option>`).join("");
+  sel.value = filter.device;
+  sel.onchange = () => { filter.device = sel.value; filter.page = 1; renderLog(); };
+}
+function renderLog() {
+  const rows = lastEvents.filter(e => {
+    if (!LOG_TYPES.includes(e.type)) return false;
+    if (filter.type !== "all" && e.type !== filter.type) return false;
+    if (filter.device && filter.device !== "all" && e.device_id !== filter.device) return false;
+    if (filter.q && !searchText(e).includes(filter.q)) return false;
+    return true;
+  });
+  const total = rows.length;
+  const pages = Math.max(1, Math.ceil(total / filter.pageSize));
+  if (filter.page > pages) filter.page = pages;
+  if (filter.page < 1) filter.page = 1;
+  const start = (filter.page - 1) * filter.pageSize;
+  const pageRows = rows.slice(start, start + filter.pageSize);
+  document.getElementById("logHint").textContent = total ? total + " total" : "";
+  document.getElementById("log").innerHTML = pageRows.length
+    ? pageRows.map(e => `<div class="row">
+        <div class="when num" title="${fmt(e.captured_at)}">${ago(e.captured_at)}</div>
+        <div class="body">
+          <div class="tp"><span class="d d-${esc(e.type)}"></span>${esc(TYPE_META[e.type]?.label || e.type)}</div>
+          <div class="det">${detailHTML(e)}</div>
+        </div>
+        <div class="dev">${esc(e.device_id)}</div>
+      </div>`).join("")
+    : '<div class="empty">No matching activity. Try a different filter, or run the agent and sync.</div>';
+  renderPager(total, pages, start, pageRows.length);
+}
+function renderPager(total, pages, start, count) {
+  const el = document.getElementById("pager");
+  if (!total) { el.innerHTML = ""; return; }
+  el.innerHTML = `
+    <div class="pginfo num">Showing ${start + 1}–${start + count} of ${total}</div>
+    <div class="pgctl">
+      <button class="pgbtn" id="pgPrev" type="button" ${filter.page <= 1 ? "disabled" : ""}>Previous</button>
+      <span class="pginfo num">Page ${filter.page} / ${pages}</span>
+      <button class="pgbtn" id="pgNext" type="button" ${filter.page >= pages ? "disabled" : ""}>Next</button>
+      <select class="pp" id="pgSize" aria-label="Rows per page">
+        ${[10, 25, 50].map(n => `<option value="${n}" ${n === filter.pageSize ? "selected" : ""}>${n} / page</option>`).join("")}
+      </select>
+    </div>`;
+  document.getElementById("pgPrev").onclick = () => { if (filter.page > 1) { filter.page--; renderLog(); } };
+  document.getElementById("pgNext").onclick = () => { if (filter.page < pages) { filter.page++; renderLog(); } };
+  document.getElementById("pgSize").onchange = (e) => { filter.pageSize = +e.target.value; filter.page = 1; renderLog(); };
+}
+document.getElementById("q").addEventListener("input", (ev) => {
+  filter.q = ev.target.value.trim().toLowerCase(); filter.page = 1; renderLog();
+});
+
+async function load() {
+  try {
+    const [stats, events] = await Promise.all([
+      fetch("/api/stats").then(r => r.json()),
+      fetch("/api/events?limit=300").then(r => r.json()),
+    ]);
+    lastEvents = events;
+    renderChips(events);
+    renderDeviceSelect(stats.devices);
+    renderLog();
+  } catch (err) {
+    document.getElementById("log").innerHTML = `<div class="empty">Can't reach the receiver: ${esc(err.message)}</div>`;
+  }
+}
+load();
+setInterval(load, 15000);
+</script>
+</body>
+</html>
