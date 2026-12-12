@@ -199,6 +199,20 @@ export function createApp() {
   });
 
   app.post("/api/command", express.json(), async (req, res) => {
+    // In local mode, proxy commands directly to the pm CLI
+    if (process.env.PM_LOCAL_MODE) {
+      const { execFile } = await import("node:child_process");
+      const { type } = req.body || {};
+      const args = (type === "capture" || type === "collect") ? ["collect"]
+        : type === "sync"    ? ["sync"]
+        : type === "restart" ? ["service", "restart"]
+        : null;
+      if (!args) return res.json({ ok: true, local: true });
+      return execFile(process.env.PM_BIN || "pm", args, { timeout: 60000 }, (err, stdout) => {
+        if (err) return res.status(500).json({ ok: false, error: err.message });
+        res.json({ ok: true, output: stdout });
+      });
+    }
     try {
       const { type, deviceId } = req.body || {};
       const result = await enqueueCommand(deviceId, type);
