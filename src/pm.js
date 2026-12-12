@@ -25,10 +25,11 @@ function npm(script, extra = "") {
   execSync(`npm run ${script} ${extra}`, { cwd: DIR, stdio: "inherit" });
 }
 
-let cmd  = process.argv[2] ?? "help";
-let arg1 = process.argv[3];
-const arg2 = process.argv[4];
-const arg3 = process.argv[5];
+const args = process.argv.slice(2);
+let cmd  = args[0] ?? "help";
+let arg1 = args[1];
+const arg2 = args[2];
+const arg3 = args[3];
 // aliases: pm run server → pm server start, pm stop server → pm server stop
 if (cmd === "run"  && arg1 === "server") { cmd = "server"; arg1 = "start"; }
 if (cmd === "stop" && arg1 === "server") { cmd = "server"; arg1 = "stop";  }
