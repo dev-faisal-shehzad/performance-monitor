@@ -9,7 +9,7 @@ import { supabase, BUCKET } from "./supabase.js";
 // Upsert a batch; ON CONFLICT(uuid) DO NOTHING via ignoreDuplicates, so a
 // retried batch is a no-op. Supabase free tier caps ~1000 rows/request,
 // so we chunk into 500-row bulk inserts sent in parallel.
-const UPSERT_CHUNK = 50;
+const UPSERT_CHUNK = 500;
 export async function upsertEvents(deviceId, events) {
   if (!events.length) return 0;
   const now = new Date().toISOString();
