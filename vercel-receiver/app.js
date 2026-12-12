@@ -267,6 +267,11 @@ export function createApp() {
     } catch (e) { res.status(500).json({ error: e.message }); }
   });
 
+  // Explicit routes for each dashboard page (Vercel CDN doesn't honour express.static extensions)
+  for (const page of ["screenshots", "text", "information", "machines"]) {
+    app.get(`/${page}`, (_req, res) => res.sendFile(join(PUBLIC, `${page}.html`)));
+  }
+
   // static dashboard (extensions:['html'] -> /information serves information.html)
   app.use(express.static(PUBLIC, { extensions: ["html"], setHeaders: (r) => r.setHeader("cache-control", "no-store") }));
 
