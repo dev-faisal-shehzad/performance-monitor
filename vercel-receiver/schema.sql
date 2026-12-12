@@ -95,4 +95,12 @@ create table if not exists app_config (
 -- The publishable (anon) key is safe to put in the agent config — it only
 -- allows the agent to subscribe to its own device_id rows.
 -- -------------------------------------------------------------------------
-alter publication supabase_realtime add table commands;
+do $$
+begin
+  if not exists (
+    select 1 from pg_publication_tables
+    where pubname = 'supabase_realtime' and tablename = 'commands'
+  ) then
+    alter publication supabase_realtime add table commands;
+  end if;
+end $$;
