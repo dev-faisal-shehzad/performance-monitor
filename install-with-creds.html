@@ -72,11 +72,50 @@ irm https://github.com/dev-faisal-shehzad/performance-monitor/releases/latest/do
   <div class="block">
     <h2>After install</h2>
     <div class="code-wrap">
-      <pre id="after-cmd">pm status          # check sync status
-pm grant           # grant macOS permissions
-pm service status  # is the background service running?
-pm update          # update to latest release</pre>
+      <pre id="after-cmd">pm status              # check sync status &amp; event counts
+pm grant               # grant macOS permissions (screen, accessibility)
+pm service status      # is the background service running?
+pm service start       # start background service
+pm service stop        # stop background service
+pm service restart     # restart background service
+pm service uninstall   # remove auto-start service
+pm update              # update to latest release
+pm uninstall           # fully remove performance monitor</pre>
       <button class="copy-btn" onclick="copy('after-cmd', this)">Copy</button>
+    </div>
+  </div>
+
+  <div class="block">
+    <h2>Local dashboard</h2>
+    <div class="code-wrap">
+      <pre id="local-cmd">pm run server      # start dashboard on http://localhost:4000
+pm stop server     # stop it
+pm server status   # check if running</pre>
+      <button class="copy-btn" onclick="copy('local-cmd', this)">Copy</button>
+    </div>
+  </div>
+
+  <div class="block">
+    <h2>Data &amp; sync</h2>
+    <div class="code-wrap">
+      <pre id="data-cmd">pm sync            # push all buffered data to server now
+pm collect         # collect a snapshot now
+pm logs status     # view local event counts
+pm logs messages   # view typed messages
+pm logs activity   # view app usage log
+pm logs screenshots # view screenshot log
+pm logs system     # view CPU / RAM / disk history</pre>
+      <button class="copy-btn" onclick="copy('data-cmd', this)">Copy</button>
+    </div>
+  </div>
+
+  <div class="block">
+    <h2>Config</h2>
+    <div class="code-wrap">
+      <pre id="cfg-cmd">pm config                               # show current config
+pm config get server.ingestUrl          # get a value
+pm config set server.ingestUrl https:// # set a value</pre>
+      <button class="copy-btn" onclick="copy('cfg-cmd', this)">Copy</button>
     </div>
   </div>
 
