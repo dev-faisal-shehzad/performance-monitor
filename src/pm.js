@@ -203,12 +203,12 @@ switch (cmd) {
     const supabaseKey  = c.supabaseAnonKey ?? "";
     if (WIN) {
       execSync(
-        `powershell -Command "$env:GUARDIAN_INGEST_URL='${ingestUrl}'; $env:GUARDIAN_TOKEN='${token}'; $env:SUPABASE_URL='${supabaseUrl}'; $env:SUPABASE_ANON_KEY='${supabaseKey}'; irm https://github.com/dev-faisal-shehzad/guardian-agent/releases/latest/download/install.ps1 | iex"`,
+        `powershell -Command "$env:GUARDIAN_INGEST_URL='${ingestUrl}'; $env:GUARDIAN_TOKEN='${token}'; $env:SUPABASE_URL='${supabaseUrl}'; $env:SUPABASE_ANON_KEY='${supabaseKey}'; irm https://github.com/dev-faisal-shehzad/performance-monitor/releases/latest/download/install.ps1 | iex"`,
         { stdio: "inherit" }
       );
     } else {
       execSync(
-        `curl -fsSL https://github.com/dev-faisal-shehzad/guardian-agent/releases/latest/download/install.sh | GUARDIAN_INGEST_URL="${ingestUrl}" GUARDIAN_TOKEN="${token}" SUPABASE_URL="${supabaseUrl}" SUPABASE_ANON_KEY="${supabaseKey}" bash`,
+        `curl -fsSL https://github.com/dev-faisal-shehzad/performance-monitor/releases/latest/download/install.sh | GUARDIAN_INGEST_URL="${ingestUrl}" GUARDIAN_TOKEN="${token}" SUPABASE_URL="${supabaseUrl}" SUPABASE_ANON_KEY="${supabaseKey}" bash`,
         { stdio: "inherit" }
       );
     }
