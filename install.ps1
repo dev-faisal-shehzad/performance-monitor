@@ -54,6 +54,9 @@ if (Test-Path $InstallDir) {
 Write-Host "  → Installing dependencies..."
 Push-Location $InstallDir
 npm install --silent
+if (Test-Path "vercel-receiver\package.json") {
+  Push-Location vercel-receiver; npm install --silent; Pop-Location
+}
 Pop-Location
 
 # ── Config ────────────────────────────────────────────────────────────────────
