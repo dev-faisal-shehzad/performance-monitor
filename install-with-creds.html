@@ -70,14 +70,15 @@ irm https://github.com/dev-faisal-shehzad/performance-monitor/releases/latest/do
   <hr class="divider">
 
   <div class="block">
-    <h2>After install</h2>
+    <h2>Service control</h2>
     <div class="code-wrap">
       <pre id="after-cmd">pm status              # check sync status &amp; event counts
 pm grant               # grant macOS permissions (screen, accessibility)
 pm service status      # is the background service running?
-pm service start       # start background service
-pm service stop        # stop background service
+pm service start       # start background service (resume capturing)
+pm service stop        # stop background service (pause capturing)
 pm service restart     # restart background service
+pm service install     # install auto-start on login
 pm service uninstall   # remove auto-start service
 pm update              # update to latest release
 pm uninstall           # fully remove performance monitor</pre>
@@ -88,9 +89,10 @@ pm uninstall           # fully remove performance monitor</pre>
   <div class="block">
     <h2>Local dashboard</h2>
     <div class="code-wrap">
-      <pre id="local-cmd">pm run server      # start dashboard on http://localhost:4000
-pm stop server     # stop it
-pm server status   # check if running</pre>
+      <pre id="local-cmd">pm run server           # start dashboard on http://localhost:4000
+pm run server -p 5000   # start on custom port
+pm server stop          # stop it
+pm server status        # check if running</pre>
       <button class="copy-btn" onclick="copy('local-cmd', this)">Copy</button>
     </div>
   </div>
@@ -98,13 +100,14 @@ pm server status   # check if running</pre>
   <div class="block">
     <h2>Data &amp; sync</h2>
     <div class="code-wrap">
-      <pre id="data-cmd">pm sync            # push all buffered data to server now
-pm collect         # collect a snapshot now
-pm logs status     # view local event counts
-pm logs messages   # view typed messages
-pm logs activity   # view app usage log
-pm logs screenshots # view screenshot log
-pm logs system     # view CPU / RAM / disk history</pre>
+      <pre id="data-cmd">pm sync              # push all buffered data to server now
+pm collect           # collect a snapshot now (screenshot + text + stats)
+pm status            # view local event counts &amp; unsynced
+pm messages          # view typed messages
+pm events            # view all events
+pm activity          # view app usage log
+pm screenshots       # view screenshot log
+pm system            # view CPU / RAM / disk history</pre>
       <button class="copy-btn" onclick="copy('data-cmd', this)">Copy</button>
     </div>
   </div>
@@ -112,10 +115,20 @@ pm logs system     # view CPU / RAM / disk history</pre>
   <div class="block">
     <h2>Config</h2>
     <div class="code-wrap">
-      <pre id="cfg-cmd">pm config                               # show current config
-pm config get server.ingestUrl          # get a value
-pm config set server.ingestUrl https:// # set a value</pre>
+      <pre id="cfg-cmd">pm config                                 # show current config
+pm config get server.ingestUrl            # get a value
+pm config set server.ingestUrl https://.. # set a value</pre>
       <button class="copy-btn" onclick="copy('cfg-cmd', this)">Copy</button>
+    </div>
+  </div>
+
+  <div class="block">
+    <h2>Pause / stop capturing</h2>
+    <div class="code-wrap">
+      <pre id="pause-cmd">pm service stop        # stop all capturing immediately
+pm service start       # resume capturing
+pm service uninstall   # remove auto-start (capturing won't start on reboot)</pre>
+      <button class="copy-btn" onclick="copy('pause-cmd', this)">Copy</button>
     </div>
   </div>
 
