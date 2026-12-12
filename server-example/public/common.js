@@ -1,4 +1,4 @@
-/* Shared helpers + theme toggle for all Guardian pages. Loaded before each
+/* Shared helpers + theme toggle for all Performance Monitor pages. Loaded before each
    page's own script, which reuses these globals. */
 const fmt = (iso) => iso ? new Date(iso).toLocaleString() : "—";
 const ago = (iso) => {

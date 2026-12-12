@@ -11,7 +11,7 @@ import Database from "better-sqlite3";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const PORT = process.env.PORT || 4000;
-const TOKEN = process.env.GUARDIAN_TOKEN || "PASTE-A-LONG-RANDOM-TOKEN-HERE";
+const TOKEN = process.env.PM_TOKEN || "PASTE-A-LONG-RANDOM-TOKEN-HERE";
 const UPLOADS = join(__dirname, "uploads");
 const PUBLIC = join(__dirname, "public");
 mkdirSync(UPLOADS, { recursive: true });

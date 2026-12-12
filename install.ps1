@@ -4,8 +4,8 @@
 #   irm https://github.com/dev-faisal-shehzad/performance-monitor/releases/latest/download/install.ps1 | iex
 #
 # Or with config pre-filled:
-#   $env:GUARDIAN_INGEST_URL="https://your-receiver.vercel.app/api/v1/ingest"
-#   $env:GUARDIAN_TOKEN="your-token-here"
+#   $env:PM_INGEST_URL="https://your-receiver.vercel.app/api/v1/ingest"
+#   $env:PM_TOKEN="your-token-here"
 #   irm https://github.com/dev-faisal-shehzad/performance-monitor/releases/latest/download/install.ps1 | iex
 
 $ErrorActionPreference = "Continue"
@@ -68,8 +68,8 @@ if (-not (Test-Path $configPath)) {
   $deviceId    = ($env:COMPUTERNAME).ToLower() -replace '[^a-z0-9-]', ''
   $deviceLabel = $env:COMPUTERNAME
 
-  $ingestUrl = $env:GUARDIAN_INGEST_URL
-  $token     = $env:GUARDIAN_TOKEN
+  $ingestUrl = $env:PM_INGEST_URL
+  $token     = $env:PM_TOKEN
 
   if ($ingestUrl -and $token) {
     $cfg = Get-Content $configPath | ConvertFrom-Json
@@ -85,7 +85,7 @@ if (-not (Test-Path $configPath)) {
     Write-Host ""
     Write-Host "  ⚠  Edit $configPath and set:" -ForegroundColor Yellow
     Write-Host "       server.ingestUrl      — your Vercel receiver URL + /api/v1/ingest"
-    Write-Host "       server.enrollmentToken — your GUARDIAN_TOKEN"
+    Write-Host "       server.enrollmentToken — your PM_TOKEN"
     Write-Host "       deviceId / deviceLabel — unique name for this machine"
     Write-Host ""
   }

@@ -52,13 +52,13 @@ Set these **Environment Variables** (Vercel → Project → Settings), then rede
 | `SUPABASE_URL` | your project URL |
 | `SUPABASE_SERVICE_ROLE_KEY` | the `service_role` key |
 | `SUPABASE_BUCKET` | `screenshots` |
-| `GUARDIAN_TOKEN` | a long random string (must match the agent) |
+| `PM_TOKEN` | a long random string (must match the agent) |
 | `DASHBOARD_USER` / `DASHBOARD_PASS` | login for the dashboard (**required** — the URL is public) |
-| `SESSION_SECRET` | long random value to sign the login cookie (falls back to `GUARDIAN_TOKEN`) |
+| `SESSION_SECRET` | long random value to sign the login cookie (falls back to `PM_TOKEN`) |
 
 The dashboard has a **login page** (`/login`): sign in with `DASHBOARD_USER` /
 `DASHBOARD_PASS` and you get a signed, HTTP-only session cookie (7 days); "Sign
-out" is in the top bar. The agent endpoints use the `GUARDIAN_TOKEN` bearer
+out" is in the top bar. The agent endpoints use the `PM_TOKEN` bearer
 instead. Vercel serves it all over HTTPS automatically.
 
 ## 3. Point the agent at it
@@ -69,7 +69,7 @@ On the child's device, in `config.json`:
 {
   "server": {
     "ingestUrl": "https://YOUR-APP.vercel.app/api/v1/ingest",
-    "enrollmentToken": "the-same-GUARDIAN_TOKEN"
+    "enrollmentToken": "the-same-PM_TOKEN"
   },
   "intervals": { "commandsSeconds": 60 }
 }

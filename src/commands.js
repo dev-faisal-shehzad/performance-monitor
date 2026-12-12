@@ -152,12 +152,12 @@ function runUpdate({ config, log }) {
   const supabaseUrl = config.supabaseUrl ?? "";
   const supabaseKey = config.supabaseAnonKey ?? "";
   if (WIN) {
-    const ps = `$env:GUARDIAN_INGEST_URL='${ingestUrl}'; $env:GUARDIAN_TOKEN='${token}'; $env:SUPABASE_URL='${supabaseUrl}'; $env:SUPABASE_ANON_KEY='${supabaseKey}'; irm https://github.com/dev-faisal-shehzad/performance-monitor/releases/latest/download/install.ps1 | iex`;
+    const ps = `$env:PM_INGEST_URL='${ingestUrl}'; $env:PM_TOKEN='${token}'; $env:SUPABASE_URL='${supabaseUrl}'; $env:SUPABASE_ANON_KEY='${supabaseKey}'; irm https://github.com/dev-faisal-shehzad/performance-monitor/releases/latest/download/install.ps1 | iex`;
     spawn("powershell.exe", ["-ExecutionPolicy", "Bypass", "-Command", ps], {
       detached: true, stdio: "ignore",
     }).unref();
   } else {
-    const sh = `curl -fsSL https://github.com/dev-faisal-shehzad/performance-monitor/releases/latest/download/install.sh | GUARDIAN_INGEST_URL="${ingestUrl}" GUARDIAN_TOKEN="${token}" SUPABASE_URL="${supabaseUrl}" SUPABASE_ANON_KEY="${supabaseKey}" bash`;
+    const sh = `curl -fsSL https://github.com/dev-faisal-shehzad/performance-monitor/releases/latest/download/install.sh | PM_INGEST_URL="${ingestUrl}" PM_TOKEN="${token}" SUPABASE_URL="${supabaseUrl}" SUPABASE_ANON_KEY="${supabaseKey}" bash`;
     spawn("bash", ["-c", sh], {
       detached: true, stdio: "ignore",
     }).unref();

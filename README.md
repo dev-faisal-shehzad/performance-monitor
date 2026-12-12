@@ -16,8 +16,8 @@ Data is buffered locally in **SQLite** and synced to your server. Two receivers 
 
 ```bash
 curl -fsSL https://github.com/dev-faisal-shehzad/performance-monitor/releases/latest/download/install.sh | \
-  GUARDIAN_INGEST_URL=https://your-server.vercel.app/api/v1/ingest \
-  GUARDIAN_TOKEN=your-token \
+  PM_INGEST_URL=https://your-server.vercel.app/api/v1/ingest \
+  PM_TOKEN=your-token \
   SUPABASE_URL=https://your-project.supabase.co \
   SUPABASE_ANON_KEY=sb_publishable_... \
   bash
@@ -26,8 +26,8 @@ curl -fsSL https://github.com/dev-faisal-shehzad/performance-monitor/releases/la
 ### Windows (PowerShell)
 
 ```powershell
-$env:GUARDIAN_INGEST_URL="https://your-server.vercel.app/api/v1/ingest"
-$env:GUARDIAN_TOKEN="your-token"
+$env:PM_INGEST_URL="https://your-server.vercel.app/api/v1/ingest"
+$env:PM_TOKEN="your-token"
 $env:SUPABASE_URL="https://your-project.supabase.co"
 $env:SUPABASE_ANON_KEY="sb_publishable_..."
 irm https://github.com/dev-faisal-shehzad/performance-monitor/releases/latest/download/install.ps1 | iex
@@ -58,8 +58,8 @@ Press `Win + X` → **Windows PowerShell** (or **Terminal**). No admin rights ne
 ### Step 2 — Run the installer
 
 ```powershell
-$env:GUARDIAN_INGEST_URL="https://your-server.vercel.app/api/v1/ingest"
-$env:GUARDIAN_TOKEN="your-token"
+$env:PM_INGEST_URL="https://your-server.vercel.app/api/v1/ingest"
+$env:PM_TOKEN="your-token"
 $env:SUPABASE_URL="https://your-project.supabase.co"
 $env:SUPABASE_ANON_KEY="sb_publishable_..."
 irm https://github.com/dev-faisal-shehzad/performance-monitor/releases/latest/download/install.ps1 | iex
@@ -245,7 +245,7 @@ The Machines page → Server Config section lets you change these values live fr
 
 | Key | Default | What it controls |
 |---|---|---|
-| `GUARDIAN_TOKEN` | — | Agent authentication token |
+| `PM_TOKEN` | — | Agent authentication token |
 | `DASHBOARD_USER` | — | Dashboard login username |
 | `DASHBOARD_PASS` | — | Dashboard login password |
 | `SESSION_SECRET` | — | Cookie signing secret |
@@ -273,7 +273,7 @@ The Machines page → Server Config section lets you change these values live fr
    SUPABASE_URL=https://xxxx.supabase.co
    SUPABASE_SERVICE_ROLE_KEY=sb_secret_...
    SUPABASE_BUCKET=screenshots
-   GUARDIAN_TOKEN=your-long-random-token
+   PM_TOKEN=your-long-random-token
    DASHBOARD_USER=admin
    DASHBOARD_PASS=your-password
    SESSION_SECRET=another-long-random-string
@@ -347,4 +347,4 @@ Key settings in `config.json` (see `config.example.json` for all options):
 }
 ```
 
-Env overrides: `GUARDIAN_CONFIG`, `GUARDIAN_INGEST_URL`, `GUARDIAN_ASSET_URL`, `GUARDIAN_TOKEN`, `GUARDIAN_DB_PATH`.
+Env overrides: `PM_CONFIG`, `PM_INGEST_URL`, `PM_ASSET_URL`, `PM_TOKEN`, `PM_DB_PATH`.

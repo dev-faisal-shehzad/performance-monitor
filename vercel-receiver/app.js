@@ -21,8 +21,8 @@ const isProd = () => process.env.NODE_ENV === "production";
 // --- agent auth: bearer token — reads from DB first, falls back to env ---
 async function bearerAuth(req, res, next) {
   const cfg = await getConfig();
-  const token = cfg.GUARDIAN_TOKEN;
-  if (!token) return res.status(500).json({ error: "GUARDIAN_TOKEN not configured" });
+  const token = cfg.PM_TOKEN;
+  if (!token) return res.status(500).json({ error: "PM_TOKEN not configured" });
   if (req.headers.authorization === `Bearer ${token}`) return next();
   return res.status(401).json({ error: "unauthorized" });
 }

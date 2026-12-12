@@ -2,12 +2,12 @@ import crypto from "node:crypto";
 
 // Stateless signed-cookie sessions (no session store needed — serverless-friendly).
 // The cookie is `payload.hmac`, where payload is base64url({ u, exp }) and the
-// HMAC is keyed by SESSION_SECRET (falls back to GUARDIAN_TOKEN).
+// HMAC is keyed by SESSION_SECRET (falls back to PM_TOKEN).
 export const COOKIE_NAME = "guardian_session";
 const TTL_MS = 7 * 24 * 60 * 60 * 1000;
 
 function secret() {
-  return process.env.SESSION_SECRET || process.env.GUARDIAN_TOKEN || "";
+  return process.env.SESSION_SECRET || process.env.PM_TOKEN || "";
 }
 
 export function parseCookies(header = "") {
@@ -21,7 +21,7 @@ export function parseCookies(header = "") {
 
 export function createSession(user) {
   const s = secret();
-  if (!s) throw new Error("SESSION_SECRET or GUARDIAN_TOKEN must be set to sign sessions");
+  if (!s) throw new Error("SESSION_SECRET or PM_TOKEN must be set to sign sessions");
   const payload = Buffer.from(JSON.stringify({ u: user, exp: Date.now() + TTL_MS })).toString("base64url");
   const mac = crypto.createHmac("sha256", s).update(payload).digest("base64url");
   return `${payload}.${mac}`;

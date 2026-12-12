@@ -2,7 +2,7 @@
 # Performance Monitor — one-command installer
 # Usage: curl -fsSL https://github.com/dev-faisal-shehzad/performance-monitor/releases/latest/download/install.sh | bash
 # Or with config:
-#   GUARDIAN_INGEST_URL=https://... GUARDIAN_TOKEN=... bash install.sh
+#   PM_INGEST_URL=https://... PM_TOKEN=... bash install.sh
 
 set -e
 
@@ -74,24 +74,24 @@ if [ ! -f "$INSTALL_DIR/config.json" ]; then
   DEVICE_ID="$(hostname | tr '[:upper:]' '[:lower:]' | tr -cd 'a-z0-9-')"
   DEVICE_LABEL="$(hostname)"
 
-  if [ -n "$GUARDIAN_INGEST_URL" ] && [ -n "$GUARDIAN_TOKEN" ]; then
+  if [ -n "$PM_INGEST_URL" ] && [ -n "$PM_TOKEN" ]; then
     node -e "
 const fs = require('fs');
 const cfg = JSON.parse(fs.readFileSync('config.json', 'utf8'));
 cfg.deviceId = process.env.DEVICE_ID || cfg.deviceId;
 cfg.deviceLabel = process.env.DEVICE_LABEL || cfg.deviceLabel;
-cfg.server.ingestUrl = process.env.GUARDIAN_INGEST_URL;
-cfg.server.enrollmentToken = process.env.GUARDIAN_TOKEN;
+cfg.server.ingestUrl = process.env.PM_INGEST_URL;
+cfg.server.enrollmentToken = process.env.PM_TOKEN;
 if (process.env.SUPABASE_URL) cfg.supabaseUrl = process.env.SUPABASE_URL;
 if (process.env.SUPABASE_ANON_KEY) cfg.supabaseAnonKey = process.env.SUPABASE_ANON_KEY;
 fs.writeFileSync('config.json', JSON.stringify(cfg, null, 2));
-" DEVICE_ID="$DEVICE_ID" DEVICE_LABEL="$DEVICE_LABEL" GUARDIAN_INGEST_URL="$GUARDIAN_INGEST_URL" GUARDIAN_TOKEN="$GUARDIAN_TOKEN" SUPABASE_URL="$SUPABASE_URL" SUPABASE_ANON_KEY="$SUPABASE_ANON_KEY"
-    info "Config set: ingestUrl=$GUARDIAN_INGEST_URL, deviceId=$DEVICE_ID"
+" DEVICE_ID="$DEVICE_ID" DEVICE_LABEL="$DEVICE_LABEL" PM_INGEST_URL="$PM_INGEST_URL" PM_TOKEN="$PM_TOKEN" SUPABASE_URL="$SUPABASE_URL" SUPABASE_ANON_KEY="$SUPABASE_ANON_KEY"
+    info "Config set: ingestUrl=$PM_INGEST_URL, deviceId=$DEVICE_ID"
   else
     echo ""
     echo "  ⚠  Edit $INSTALL_DIR/config.json and set:"
     echo "       server.ingestUrl   — your Vercel receiver URL + /api/v1/ingest"
-    echo "       server.enrollmentToken — your GUARDIAN_TOKEN"
+    echo "       server.enrollmentToken — your PM_TOKEN"
     echo "       deviceId / deviceLabel — unique name for this machine"
     echo ""
   fi

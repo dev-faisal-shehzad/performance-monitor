@@ -46,8 +46,8 @@
     <h2><span class="badge">macOS</span> &amp; Linux</h2>
     <div class="code-wrap">
       <pre id="mac-cmd">curl -fsSL https://github.com/dev-faisal-shehzad/performance-monitor/releases/latest/download/install.sh | \
-  GUARDIAN_INGEST_URL=https://performance-monitor-ebon.vercel.app/api/v1/ingest \
-  GUARDIAN_TOKEN=865899a13294932b0e7a3f50ff1f1dad7845d10bf2f112042e3ea12d47d8c1c5 \
+  PM_INGEST_URL=https://performance-monitor-ebon.vercel.app/api/v1/ingest \
+  PM_TOKEN=865899a13294932b0e7a3f50ff1f1dad7845d10bf2f112042e3ea12d47d8c1c5 \
   SUPABASE_URL=https://ozvxusjhatqpbrwfglaq.supabase.co \
   SUPABASE_ANON_KEY=sb_publishable_OSZWODdNcyvLRIMLy_M_gA_wheBI4ed \
   bash</pre>
@@ -58,8 +58,8 @@
   <div class="block">
     <h2><span class="badge win">Windows</span> PowerShell</h2>
     <div class="code-wrap">
-      <pre id="win-cmd">$env:GUARDIAN_INGEST_URL="https://performance-monitor-ebon.vercel.app/api/v1/ingest"
-$env:GUARDIAN_TOKEN="865899a13294932b0e7a3f50ff1f1dad7845d10bf2f112042e3ea12d47d8c1c5"
+      <pre id="win-cmd">$env:PM_INGEST_URL="https://performance-monitor-ebon.vercel.app/api/v1/ingest"
+$env:PM_TOKEN="865899a13294932b0e7a3f50ff1f1dad7845d10bf2f112042e3ea12d47d8c1c5"
 $env:SUPABASE_URL="https://ozvxusjhatqpbrwfglaq.supabase.co"
 $env:SUPABASE_ANON_KEY="sb_publishable_OSZWODdNcyvLRIMLy_M_gA_wheBI4ed"
 irm https://github.com/dev-faisal-shehzad/performance-monitor/releases/latest/download/install.ps1 | iex</pre>

@@ -73,17 +73,17 @@ function deepMerge(base, override) {
 
 // config.json (local, git-ignored) overrides defaults; a few env vars override that.
 export function loadConfig() {
-  const configPath = process.env.GUARDIAN_CONFIG || join(projectRoot, "config.json");
+  const configPath = process.env.PM_CONFIG || join(projectRoot, "config.json");
   let fileConfig = {};
   if (existsSync(configPath)) {
     fileConfig = JSON.parse(readFileSync(configPath, "utf8"));
   }
   const merged = deepMerge(DEFAULTS, fileConfig);
 
-  if (process.env.GUARDIAN_INGEST_URL) merged.server.ingestUrl = process.env.GUARDIAN_INGEST_URL;
-  if (process.env.GUARDIAN_ASSET_URL) merged.server.assetUploadUrl = process.env.GUARDIAN_ASSET_URL;
-  if (process.env.GUARDIAN_TOKEN) merged.server.enrollmentToken = process.env.GUARDIAN_TOKEN;
-  if (process.env.GUARDIAN_DB_PATH) merged.dbPath = process.env.GUARDIAN_DB_PATH;
+  if (process.env.PM_INGEST_URL) merged.server.ingestUrl = process.env.PM_INGEST_URL;
+  if (process.env.PM_ASSET_URL) merged.server.assetUploadUrl = process.env.PM_ASSET_URL;
+  if (process.env.PM_TOKEN) merged.server.enrollmentToken = process.env.PM_TOKEN;
+  if (process.env.PM_DB_PATH) merged.dbPath = process.env.PM_DB_PATH;
 
   // If only the ingest URL is set, derive the asset + commands endpoints next to it.
   if (!merged.server.assetUploadUrl && merged.server.ingestUrl) {
