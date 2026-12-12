@@ -234,9 +234,17 @@ if (pushBtn) {
       setTimeout(() => { pushBtn.textContent = "↑ Push"; pushBtn.disabled = false; }, 3000);
     }
   });
-  // Hide push button on Vercel (not local mode)
-  fetch("/api/local/sync", { method: "HEAD" }).catch(() => { pushBtn.style.display = "none"; });
 }
+// Check auth status: show nav + push button only when logged in
+fetch("/api/auth/status").then(r => r.json()).then(({ loggedIn }) => {
+  if (loggedIn) {
+    document.getElementById("authNav").style.display = "";
+    // Show push button only on local server (not Vercel)
+    fetch("/api/local/sync", { method: "HEAD" })
+      .then(() => { document.getElementById("pushBtn").style.display = ""; })
+      .catch(() => {});
+  }
+}).catch(() => {});
 </script>
 </body>
 </html>
