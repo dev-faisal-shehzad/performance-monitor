@@ -8,3 +8,4 @@ vercel-receiver/server.db
 vercel-receiver/uploads/
 *.log
 .DS_Store
+.creds
