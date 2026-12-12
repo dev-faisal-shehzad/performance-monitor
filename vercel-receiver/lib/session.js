@@ -7,7 +7,7 @@ export const COOKIE_NAME = "guardian_session";
 const TTL_MS = 7 * 24 * 60 * 60 * 1000;
 
 function secret() {
-  return process.env.SESSION_SECRET || process.env.PM_TOKEN || "";
+  return process.env.SESSION_SECRET || process.env.PM_TOKEN || process.env.GUARDIAN_TOKEN || "";
 }
 
 export function parseCookies(header = "") {
