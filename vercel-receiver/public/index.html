@@ -20,6 +20,7 @@
       </nav>
     </div>
     <button class="theme" id="theme" type="button" aria-label="Change theme"></button>
+    <button class="btn-push" id="pushBtn" type="button" title="Push local data to server now">↑ Push</button>
   </div>
 
 
@@ -209,6 +210,31 @@ async function load() {
 }
 load();
 setInterval(load, window.__refreshMs || 1800000);
+
+// Push button — only works in local mode (server.local.js exposes /api/local/sync)
+const pushBtn = document.getElementById("pushBtn");
+if (pushBtn) {
+  pushBtn.addEventListener("click", async () => {
+    pushBtn.disabled = true;
+    pushBtn.textContent = "Pushing…";
+    try {
+      const r = await fetch("/api/local/sync", { method: "POST" });
+      if (r.ok) {
+        pushBtn.textContent = "✓ Pushed";
+        setTimeout(() => { pushBtn.textContent = "↑ Push"; pushBtn.disabled = false; }, 2000);
+        setTimeout(load, 1500);
+      } else {
+        pushBtn.textContent = "✗ Failed";
+        setTimeout(() => { pushBtn.textContent = "↑ Push"; pushBtn.disabled = false; }, 3000);
+      }
+    } catch {
+      pushBtn.textContent = "✗ Error";
+      setTimeout(() => { pushBtn.textContent = "↑ Push"; pushBtn.disabled = false; }, 3000);
+    }
+  });
+  // Hide push button on Vercel (not local mode)
+  fetch("/api/local/sync", { method: "HEAD" }).catch(() => { pushBtn.style.display = "none"; });
+}
 </script>
 </body>
 </html>
