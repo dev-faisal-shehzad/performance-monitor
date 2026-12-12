@@ -28,6 +28,8 @@ async function bearerAuth(req, res, next) {
 }
 
 // --- dashboard auth: signed-cookie session, login via /login ---
+const authConfigured = () => !!(process.env.DASHBOARD_USER && process.env.DASHBOARD_PASS);
+
 async function requireSession(req, res, next) {
   const cfg = await getConfig();
   const configured = !!(cfg.DASHBOARD_USER && cfg.DASHBOARD_PASS);
