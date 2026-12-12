@@ -151,6 +151,15 @@ export function createApp() {
 
   // ================= Auth (login / logout) =================
 
+  // Auth status check — public endpoint, returns {loggedIn, authRequired}
+  app.get("/api/auth/status", async (req, res) => {
+    const cfg = await getConfig();
+    const configured = !!(cfg.DASHBOARD_USER && cfg.DASHBOARD_PASS);
+    if (!configured) return res.json({ loggedIn: true, authRequired: false });
+    const token = parseCookies(req.headers.cookie)[COOKIE_NAME];
+    res.json({ loggedIn: !!readSession(token), authRequired: true });
+  });
+
   app.get("/login", (_req, res) => {
     if (!authConfigured() && !isProd()) return res.redirect("/");
     res.sendFile(join(PUBLIC, "login.html"));
