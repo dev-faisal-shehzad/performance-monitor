@@ -7,7 +7,9 @@ import { supabase, BUCKET } from "./supabase.js";
 // --- events ---
 
 // Upsert a batch; ON CONFLICT(uuid) DO NOTHING via ignoreDuplicates, so a
-// retried batch is a no-op. Returns how many rows were sent.
+// retried batch is a no-op. Supabase free tier caps ~1000 rows/request,
+// so we chunk into 500-row bulk inserts sent in parallel.
+const UPSERT_CHUNK = 500;
 export async function upsertEvents(deviceId, events) {
   if (!events.length) return 0;
   const now = new Date().toISOString();
@@ -19,10 +21,17 @@ export async function upsertEvents(deviceId, events) {
     payload: e.payload ?? {},
     received_at: now,
   }));
-  const { error } = await supabase()
-    .from("events")
-    .upsert(rows, { onConflict: "uuid", ignoreDuplicates: true });
-  if (error) throw new Error(`events upsert: ${error.message}`);
+  // Split into chunks and upsert all in parallel
+  const chunks = [];
+  for (let i = 0; i < rows.length; i += UPSERT_CHUNK) chunks.push(rows.slice(i, i + UPSERT_CHUNK));
+  const results = await Promise.all(
+    chunks.map((chunk) =>
+      supabase().from("events").upsert(chunk, { onConflict: "uuid", ignoreDuplicates: true })
+    )
+  );
+  for (const { error } of results) {
+    if (error) throw new Error(`events upsert: ${error.message}`);
+  }
   return rows.length;
 }
 

@@ -11,7 +11,7 @@ const DEFAULTS = {
   server: { ingestUrl: "", assetUploadUrl: "", commandsUrl: "", enrollmentToken: "" },
   intervals: { collectSeconds: 30, syncSeconds: 3600, screenshotSeconds: 300, contactsSeconds: 3600, notificationsSeconds: 60, systemSeconds: 60, commandsSeconds: 3, typedMessageSeconds: 5 },
   retention: { keepSyncedDays: 7 },
-  batchSize: 500,
+  batchSize: 2000,
   dbPath: join(projectRoot, "data", "guardian.db"),
   screenshotsDir: join(projectRoot, "data", "screenshots"),
   screenshot: { maxWidth: 1280, quality: 60 },
