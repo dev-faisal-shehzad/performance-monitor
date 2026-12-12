@@ -173,6 +173,27 @@ switch (cmd) {
   }
 
   // ── Update ────────────────────────────────────────────────────────────────
+  case "uninstall": {
+    const { execSync: ex } = await import("node:child_process");
+    const { existsSync: ef, rmSync } = await import("node:fs");
+    console.log("Uninstalling Performance Monitor...");
+    if (process.platform === "darwin") {
+      const plist = join(process.env.HOME, "Library/LaunchAgents/com.performance.monitor.plist");
+      try { ex(`launchctl bootout gui/$(id -u) "${plist}"`, { stdio: "pipe", shell: true }); } catch {}
+      try { ex(`rm -f "${plist}"`, { stdio: "pipe" }); } catch {}
+      console.log("  ✓ Removed launchd service");
+    } else if (process.platform === "win32") {
+      try { ex(`schtasks /End /TN "PerformanceMonitor"`, { stdio: "pipe" }); } catch {}
+      try { ex(`schtasks /Delete /TN "PerformanceMonitor" /F`, { stdio: "pipe" }); } catch {}
+      console.log("  ✓ Removed Scheduled Task");
+    }
+    const installDir = DIR;
+    console.log(`  ✓ Removing install directory: ${installDir}`);
+    try { rmSync(installDir, { recursive: true, force: true }); } catch (e) { console.error("  ✗ Could not remove dir:", e.message); }
+    console.log("\nPerformance Monitor uninstalled.");
+    break;
+  }
+
   case "update": {
     console.log("Updating to latest release...");
     const c = cfg();
