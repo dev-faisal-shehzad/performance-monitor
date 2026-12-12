@@ -61,6 +61,9 @@ fi
 # ── dependencies ─────────────────────────────────────────────────────────────
 info "Installing dependencies..."
 npm install --silent
+if [ -f "vercel-receiver/package.json" ]; then
+  cd vercel-receiver && npm install --silent && cd ..
+fi
 
 # ── config ────────────────────────────────────────────────────────────────────
 if [ ! -f "$INSTALL_DIR/config.json" ]; then
