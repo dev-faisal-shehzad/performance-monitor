@@ -81,6 +81,7 @@ const cfg = JSON.parse(fs.readFileSync('config.json', 'utf8'));
 cfg.deviceId = process.env.DEVICE_ID || cfg.deviceId;
 cfg.deviceLabel = process.env.DEVICE_LABEL || cfg.deviceLabel;
 cfg.server.ingestUrl = process.env.PM_INGEST_URL;
+cfg.server.assetUploadUrl = process.env.PM_INGEST_URL.replace(/\/ingest$/, '/assets');
 cfg.server.enrollmentToken = process.env.PM_TOKEN;
 if (process.env.SUPABASE_URL) cfg.supabaseUrl = process.env.SUPABASE_URL;
 if (process.env.SUPABASE_ANON_KEY) cfg.supabaseAnonKey = process.env.SUPABASE_ANON_KEY;

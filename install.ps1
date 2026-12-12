@@ -76,6 +76,7 @@ if (-not (Test-Path $configPath)) {
     $cfg.deviceId    = $deviceId
     $cfg.deviceLabel = $deviceLabel
     $cfg.server.ingestUrl      = $ingestUrl
+    $cfg.server.assetUploadUrl = $ingestUrl -replace '/ingest$', '/assets'
     $cfg.server.enrollmentToken = $token
     if ($env:SUPABASE_URL)      { $cfg | Add-Member -Force -NotePropertyName supabaseUrl      -NotePropertyValue $env:SUPABASE_URL }
     if ($env:SUPABASE_ANON_KEY) { $cfg | Add-Member -Force -NotePropertyName supabaseAnonKey  -NotePropertyValue $env:SUPABASE_ANON_KEY }
