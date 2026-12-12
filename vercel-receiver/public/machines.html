@@ -161,7 +161,11 @@ const SOURCE_COLOR = { db: "var(--ok)", env: "var(--muted)", missing: "var(--hig
 
 const BOOL_KEYS = new Set(["AGENT_STORE_EVENTS", "AGENT_STORE_SCREENSHOTS"]);
 const BOOL_LABELS = { AGENT_STORE_EVENTS: "Store activity & messages on server", AGENT_STORE_SCREENSHOTS: "Store screenshots on server" };
-const KEY_LABELS = { DASHBOARD_REFRESH_SECONDS: "Dashboard refresh interval (seconds, default 1800 = 30 min)" };
+const KEY_LABELS = {
+  DASHBOARD_REFRESH_SECONDS: "Dashboard refresh interval (seconds, default 1800 = 30 min)",
+  AGENT_TRIGGER_APPS: "Apps that trigger rapid screenshots when in front (comma-separated, e.g. WhatsApp,Chrome)",
+  AGENT_TRIGGER_SECONDS: "Screenshot interval (seconds) for trigger apps (default 2)",
+};
 
 function renderConfig() {
   const el = document.getElementById("cfgGrid");

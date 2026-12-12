@@ -81,6 +81,15 @@ function applyRemoteConfig({ repo, config, payload, log }) {
     repo.setState(`remote_cfg_${k}`, v === false ? "false" : "true");
     changed.push(k);
   }
+  // Store trigger-app overrides (comma-separated list and per-app interval).
+  if (payload.triggerApps !== undefined) {
+    repo.setState("remote_cfg_triggerApps", Array.isArray(payload.triggerApps) ? payload.triggerApps.join(",") : String(payload.triggerApps));
+    changed.push("triggerApps");
+  }
+  if (payload.triggerSeconds !== undefined) {
+    const n = parseFloat(payload.triggerSeconds);
+    if (!isNaN(n) && n > 0) { repo.setState("remote_cfg_triggerSeconds", String(n)); changed.push("triggerSeconds"); }
+  }
   if (!changed.length) return;
   log.info(`[commands] config-update — ${changed.join(", ")}`);
   // Hot-reload scheduler if it attached itself to config
@@ -98,6 +107,7 @@ export function getRemoteFlag(repo, key) {
 }
 
 // Merge remote overrides (stored in SQLite) over local config.json intervals.
+// Also patches config.focusCapture / config.clickCapture with remote triggerApps.
 export function loadLocalIntervals(repo, config) {
   const base = config.intervals ?? {};
   const keys = ["collectSeconds", "syncSeconds", "commandsSeconds", "typedMessageSeconds", "systemSeconds",
@@ -107,6 +117,26 @@ export function loadLocalIntervals(repo, config) {
     const v = repo.getState(`remote_cfg_${k}`);
     if (v) result[k] = parseFloat(v);
   }
+
+  // Apply remote trigger-app overrides to live config object (hot-reloaded).
+  const triggerAppsRaw = repo.getState("remote_cfg_triggerApps");
+  if (triggerAppsRaw && config.focusCapture) {
+    const apps = triggerAppsRaw.split(",").map((s) => s.trim()).filter(Boolean);
+    config.focusCapture.apps = apps;
+    if (config.clickCapture) config.clickCapture.apps = apps;
+    if (config.screenText) config.screenText.apps = apps;
+    if (config.typedMessage) config.typedMessage.apps = apps;
+  }
+  const triggerSecs = repo.getState("remote_cfg_triggerSeconds");
+  if (triggerSecs && config.focusCapture) {
+    const n = parseFloat(triggerSecs);
+    if (!isNaN(n) && n > 0) {
+      const apps = config.focusCapture.apps ?? [];
+      config.focusCapture.appSeconds = Object.fromEntries(apps.map((a) => [a, n]));
+      config.focusCapture.minSeconds = n;
+    }
+  }
+
   return result;
 }
 

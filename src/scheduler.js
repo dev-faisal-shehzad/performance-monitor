@@ -26,11 +26,14 @@ export class Scheduler {
     this.config._scheduler = this;
     this._startTimers(intervals);
 
-    // Start Supabase Realtime for instant command delivery (falls back to polling if not configured).
+    // Start Supabase Realtime for instant command delivery.
+    // Track connection state so the poll timer skips when Realtime is healthy.
+    this._realtimeConnected = false;
     startRealtime({
       config: this.config,
       log: this.log,
       onCommand: (cmd) => pollCommands._runOne?.({ cmd, repo: this.repo, config: this.config, sync: this.syncClient, log: this.log }),
+      onStatus: (connected) => { this._realtimeConnected = connected; },
     }).catch(() => {});
 
     this.clickWatcher = startClickWatcher({
@@ -64,6 +67,8 @@ export class Scheduler {
       }, syncMs),
 
       setInterval(() => {
+        // Skip polling when Realtime WebSocket is healthy — it delivers commands instantly.
+        if (this._realtimeConnected) return;
         pollCommands({ repo: this.repo, config: this.config, sync: this.syncClient, log: this.log })
           .catch((e) => this.log.error(`[commands] ${e.message}`));
       }, commandsMs),

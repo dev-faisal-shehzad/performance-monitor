@@ -4,7 +4,7 @@
 import { createClient } from "@supabase/supabase-js";
 import WebSocket from "ws";
 
-export async function startRealtime({ config, onCommand, log = console }) {
+export async function startRealtime({ config, onCommand, onStatus, log = console }) {
   const url  = config.supabaseUrl;
   const key  = config.supabaseAnonKey;
   if (!url || !key) {
@@ -30,9 +30,16 @@ export async function startRealtime({ config, onCommand, log = console }) {
       }
     )
     .subscribe((status, err) => {
-      if (status === "SUBSCRIBED") log.info("[realtime] connected — commands arrive instantly");
-      else if (status === "CHANNEL_ERROR") log.warn(`[realtime] error: ${err?.message ?? status}`);
-      else if (status === "CLOSED") log.info("[realtime] disconnected");
+      if (status === "SUBSCRIBED") {
+        log.info("[realtime] connected — commands arrive instantly, poll disabled");
+        onStatus?.(true);
+      } else if (status === "CHANNEL_ERROR") {
+        log.warn(`[realtime] error: ${err?.message ?? status} — falling back to poll`);
+        onStatus?.(false);
+      } else if (status === "CLOSED") {
+        log.info("[realtime] disconnected — falling back to poll");
+        onStatus?.(false);
+      }
     });
 
   return channel;

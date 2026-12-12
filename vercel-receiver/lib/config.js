@@ -24,6 +24,11 @@ export const MANAGED_KEYS = [
   // Agent storage toggles (true/false). Screenshots default ON, activity events default OFF.
   "AGENT_STORE_EVENTS",
   "AGENT_STORE_SCREENSHOTS",
+  // Comma-separated app names to trigger rapid screenshots (every 2 s) when in front.
+  // e.g. "WhatsApp,Telegram,Chrome"
+  "AGENT_TRIGGER_APPS",
+  // Per-trigger-app screenshot interval in seconds (default 2).
+  "AGENT_TRIGGER_SECONDS",
   // Dashboard refresh interval in seconds (how often browser pages reload data).
   "DASHBOARD_REFRESH_SECONDS",
 ];

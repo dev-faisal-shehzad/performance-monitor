@@ -24,7 +24,7 @@ const DEFAULTS = {
     // Per-app override of minSeconds: a snapshot every N seconds while that app
     // is in front (matched case-insensitively against the app name or window
     // title). Anything not listed falls back to minSeconds.
-    appSeconds: { WhatsApp: 5 },
+    appSeconds: { WhatsApp: 2, Messenger: 2, Telegram: 2, Signal: 2, Messages: 2, Discord: 2, Instagram: 2, Snapchat: 2 },
     apps: ["WhatsApp", "Messenger", "Telegram", "Signal", "Messages", "Discord", "Instagram", "Snapchat"],
   },
   // Takes a snapshot on each mouse click while a monitored app is in front — the

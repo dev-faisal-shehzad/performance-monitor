@@ -60,8 +60,15 @@ async function pushConfigToDevices() {
       storeEvents:      cfg.AGENT_STORE_EVENTS      === "true",   // default OFF
       storeScreenshots: cfg.AGENT_STORE_SCREENSHOTS !== "false",  // default ON
     };
+    // Trigger-app overrides: comma-separated list → array; interval in seconds.
+    const triggerAppsRaw = cfg.AGENT_TRIGGER_APPS ?? "";
+    const triggerApps = triggerAppsRaw ? triggerAppsRaw.split(",").map((s) => s.trim()).filter(Boolean) : null;
+    const triggerSeconds = cfg.AGENT_TRIGGER_SECONDS ? parseFloat(cfg.AGENT_TRIGGER_SECONDS) : null;
+    const extra = {};
+    if (triggerApps) extra.triggerApps = triggerApps;
+    if (triggerSeconds) extra.triggerSeconds = triggerSeconds;
     for (const d of (devices || [])) {
-      await enqueueCommand(d.device_id, "config-update", { intervals, flags });
+      await enqueueCommand(d.device_id, "config-update", { intervals, flags, ...extra });
     }
   } catch { /* best effort */ }
 }
