@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "Serverless guardian-agent receiver + dashboard for Vercel, backed by Supabase (Postgres + Storage).",
+  "description": "Serverless performance-monitor receiver + dashboard for Vercel, backed by Supabase (Postgres + Storage).",
   "scripts": {
     "dev": "node server.local.js",
     "start": "node server.local.js"

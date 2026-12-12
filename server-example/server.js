@@ -1,4 +1,4 @@
-// Example ingest server + local dashboard for guardian-agent.
+// Example ingest server + local dashboard for performance-monitor.
 // Writes: events upsert by uuid; asset files (screenshots) stored by uuid.
 // Reads: a dashboard at / with stats, recent activity, and screenshot thumbnails.
 // For local/testing use — add real auth before exposing it.

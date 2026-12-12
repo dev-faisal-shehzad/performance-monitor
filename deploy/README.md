@@ -1,6 +1,6 @@
-# Deploying guardian-agent
+# Deploying performance-monitor
 
-guardian-agent's headline job is **system health & performance monitoring**; it also keeps a light activity record for a guardian.
+performance-monitor's headline job is **system health & performance monitoring**; it also keeps a light activity record for a guardian.
 
 Run these **on the child's device, as that child's user account** — no `sudo`.
 All three installers keep a single long-lived agent running (it collects on an
@@ -10,7 +10,7 @@ dashboard's **Restart agent** button work: the agent exits and the supervisor
 relaunches it. First:
 
 ```bash
-cd /path/to/guardian-agent
+cd /path/to/performance-monitor
 npm install
 cp config.example.json config.json   # set server.ingestUrl + enrollmentToken, deviceId + deviceLabel
 ```
@@ -45,8 +45,8 @@ bash deploy/linux/install.sh      # enables + starts a --user service, enables l
 bash deploy/linux/uninstall.sh    # stops and removes it
 ```
 
-Check it: `systemctl --user status guardian-agent.service`
-Logs: `journalctl --user -u guardian-agent.service -f`
+Check it: `systemctl --user status performance-monitor.service`
+Logs: `journalctl --user -u performance-monitor.service -f`
 
 `enable-linger` lets it run without the user being logged in. Wayland restricts
 window titles/screenshots; X11 works directly. There is no on-screen-text
@@ -61,7 +61,7 @@ powershell -ExecutionPolicy Bypass -File deploy\windows\install.ps1    # starts 
 powershell -ExecutionPolicy Bypass -File deploy\windows\uninstall.ps1  # removes it
 ```
 
-Check it: `Get-ScheduledTask -TaskName GuardianAgent | Get-ScheduledTaskInfo`
+Check it: `Get-ScheduledTask -TaskName PerformanceMonitor | Get-ScheduledTaskInfo`
 Logs: `logs\agent.log`.
 
 Windows needs **no special permission** for screenshots, the click watcher,
@@ -95,8 +95,8 @@ sync separately. On Linux, a `--user` timer calling the one-shot modes:
 ```ini
 [Service]
 Type=oneshot
-WorkingDirectory=/path/to/guardian-agent
-ExecStart=/usr/bin/node /path/to/guardian-agent/src/index.js --sync-now
+WorkingDirectory=/path/to/performance-monitor
+ExecStart=/usr/bin/node /path/to/performance-monitor/src/index.js --sync-now
 ```
 `~/.config/systemd/user/guardian-sync.timer`
 ```ini

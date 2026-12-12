@@ -1,4 +1,4 @@
-# Guardian Agent — Windows one-command installer
+# Performance Monitor — Windows one-command installer
 # Run in PowerShell (no admin needed):
 #
 #   irm https://github.com/dev-faisal-shehzad/performance-monitor/releases/latest/download/install.ps1 | iex
@@ -14,7 +14,7 @@ $Repo       = "dev-faisal-shehzad/performance-monitor"
 $InstallDir = "$env:USERPROFILE\.performance-monitor"
 $TaskName   = "PerformanceMonitor"
 
-Write-Host "=== Guardian Agent Installer (Windows) ===" -ForegroundColor Cyan
+Write-Host "=== Performance Monitor Installer (Windows) ===" -ForegroundColor Cyan
 
 # ── Node.js check ─────────────────────────────────────────────────────────────
 $node = (Get-Command node -ErrorAction SilentlyContinue)?.Source

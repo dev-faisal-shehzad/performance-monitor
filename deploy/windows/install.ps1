@@ -1,4 +1,4 @@
-# Installs guardian-agent as a per-user Scheduled Task: starts at logon and
+# Installs performance-monitor as a per-user Scheduled Task: starts at logon and
 # restarts if it exits (the Windows equivalent of launchd RunAtLoad+KeepAlive).
 # Run on the CHILD'S PC, as that user, in PowerShell. No administrator needed.
 #

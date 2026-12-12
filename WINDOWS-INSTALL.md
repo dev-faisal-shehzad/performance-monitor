@@ -1,4 +1,4 @@
-# Installing guardian-agent on Windows (10 / 11)
+# Installing performance-monitor on Windows (10 / 11)
 
 Install the agent on the Windows PC. Run everything **on that PC, as the user
 being monitored** — no administrator rights are needed.
@@ -19,7 +19,7 @@ build tools are required.
 ## 2. Install dependencies
 
 ```powershell
-cd C:\path\to\guardian-agent
+cd C:\path\to\performance-monitor
 npm install
 ```
 
@@ -69,13 +69,13 @@ If `sync:once` succeeds, the data shows up on the dashboard.
 powershell -ExecutionPolicy Bypass -File deploy\windows\install.ps1
 ```
 
-Registers a per-user Scheduled Task named **`GuardianAgent`** that starts at
+Registers a per-user Scheduled Task named **`PerformanceMonitor`** that starts at
 logon and restarts if it exits. Logs are written to `logs\agent.log`.
 
 ## 6. Verify
 
 ```powershell
-Get-ScheduledTask -TaskName GuardianAgent | Get-ScheduledTaskInfo
+Get-ScheduledTask -TaskName PerformanceMonitor | Get-ScheduledTaskInfo
 Get-Process node                     # the agent should be running
 ```
 

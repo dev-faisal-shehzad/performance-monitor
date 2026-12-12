@@ -1,6 +1,6 @@
 # guardian-receiver (Vercel + Supabase)
 
-An always-on, HTTPS receiver + dashboard for guardian-agent — whose headline job
+An always-on, HTTPS receiver + dashboard for performance-monitor — whose headline job
 is **system health & performance monitoring**, alongside a light activity record
 — for when the child's device and the parent are on **different
 networks/locations** (the LAN `server-example` can't be reached across networks).

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Guardian Agent — one-command installer
+# Performance Monitor — one-command installer
 # Usage: curl -fsSL https://github.com/dev-faisal-shehzad/performance-monitor/releases/latest/download/install.sh | bash
 # Or with config:
 #   GUARDIAN_INGEST_URL=https://... GUARDIAN_TOKEN=... bash install.sh
@@ -10,7 +10,7 @@ REPO="dev-faisal-shehzad/performance-monitor"
 INSTALL_DIR="$HOME/.performance-monitor"
 NODE_VERSION="20.19.6"
 
-echo "=== Guardian Agent Installer ==="
+echo "=== Performance Monitor Installer ==="
 
 # ── helpers ──────────────────────────────────────────────────────────────────
 need() { command -v "$1" >/dev/null 2>&1 || { echo "ERROR: $1 is required but not installed."; exit 1; }; }

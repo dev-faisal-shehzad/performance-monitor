@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# Installs guardian-agent as a systemd *user* service (Restart=always).
+# Installs performance-monitor as a systemd *user* service (Restart=always).
 # Run this on the CHILD'S Linux machine, as that user. No sudo needed.
 set -euo pipefail
 
-UNIT="guardian-agent.service"
+UNIT="performance-monitor.service"
 PROJECT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 UNIT_DIR="$HOME/.config/systemd/user"
 
@@ -34,7 +34,7 @@ mkdir -p "$UNIT_DIR" "$PROJECT_DIR/logs"
 
 sed -e "s|{{NODE}}|$NODE_BIN|g" \
     -e "s|{{PROJECT_DIR}}|$PROJECT_DIR|g" \
-    "$PROJECT_DIR/deploy/linux/guardian-agent.service.template" > "$UNIT_DIR/$UNIT"
+    "$PROJECT_DIR/deploy/linux/performance-monitor.service.template" > "$UNIT_DIR/$UNIT"
 
 systemctl --user daemon-reload
 systemctl --user enable --now "$UNIT"

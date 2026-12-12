@@ -5,7 +5,7 @@
   "type": "module",
   "description": "Transparent device performance monitor and activity logger",
   "bin": {
-    "guardian-agent": "src/index.js"
+    "performance-monitor": "src/index.js"
   },
   "scripts": {
     "start": "node src/index.js",

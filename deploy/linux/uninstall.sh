@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# Removes the guardian-agent systemd user service. Run as the same user.
+# Removes the performance-monitor systemd user service. Run as the same user.
 set -euo pipefail
 
-UNIT="guardian-agent.service"
+UNIT="performance-monitor.service"
 UNIT_DIR="$HOME/.config/systemd/user"
 
 systemctl --user disable --now "$UNIT" 2>/dev/null || true

@@ -1,4 +1,4 @@
--- guardian-agent receiver schema for Supabase (Postgres).
+-- performance-monitor receiver schema for Supabase (Postgres).
 -- Run this once in Supabase → SQL Editor. Then create a PRIVATE Storage bucket
 -- named 'screenshots' (Storage → New bucket, Public = off).
 --

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Removes the guardian-agent LaunchAgent. Run as the same user.
+# Removes the performance-monitor LaunchAgent. Run as the same user.
 set -euo pipefail
 
 LABEL="ai.guardian.agent"

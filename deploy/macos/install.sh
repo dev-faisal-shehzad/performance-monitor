@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Installs guardian-agent as a per-user launchd LaunchAgent (starts at login,
+# Installs performance-monitor as a per-user launchd LaunchAgent (starts at login,
 # restarts if it exits). Run this on the CHILD'S Mac, as that user. No sudo.
 set -euo pipefail
 
