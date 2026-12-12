@@ -140,7 +140,7 @@ switch (cmd) {
         cwd: join(DIR, "vercel-receiver"),
         stdio: "ignore",
         detached: true,
-        env: { ...process.env, PORT: "4000" },
+        env: { ...process.env, PORT: "4000", PM_LOCAL_MODE: "1" },
       });
       child.unref();
       writeFileSync(PID_FILE, String(child.pid));

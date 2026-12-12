@@ -1,9 +1,6 @@
 // Run the receiver locally (same Express app Vercel serves), for testing before
 // deploy. Reads a local .env if present. On Vercel this file is unused.
 
-// Use local SQLite instead of Supabase when running via pm run server
-process.env.PM_LOCAL_MODE = "1";
-
 // Node 20 lacks native WebSocket; set the global before Supabase is imported.
 import { WebSocket } from "ws";
 if (!globalThis.WebSocket) globalThis.WebSocket = WebSocket;
