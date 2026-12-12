@@ -87,10 +87,14 @@ function applyRemoteConfig({ repo, config, payload, log }) {
   if (config._scheduler) config._scheduler.applyIntervals(loadLocalIntervals(repo, config));
 }
 
-// Check a remote boolean flag; returns true if unset (default on).
+// Flags that default to OFF when not explicitly set by the server.
+const DEFAULT_OFF = new Set(["storeEvents"]);
+
+// Check a remote boolean flag; storeEvents defaults off, others default on.
 export function getRemoteFlag(repo, key) {
   const v = repo.getState(`remote_cfg_${key}`);
-  return v === null || v === undefined || v === "true";
+  if (v === null || v === undefined) return !DEFAULT_OFF.has(key);
+  return v === "true";
 }
 
 // Merge remote overrides (stored in SQLite) over local config.json intervals.

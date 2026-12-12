@@ -57,8 +57,8 @@ async function pushConfigToDevices() {
       systemSeconds:       parseFloat(cfg.AGENT_SYSTEM_SECONDS)    || INTERVAL_DEFAULTS.AGENT_SYSTEM_SECONDS,
     };
     const flags = {
-      storeEvents:      cfg.AGENT_STORE_EVENTS      !== "false",
-      storeScreenshots: cfg.AGENT_STORE_SCREENSHOTS !== "false",
+      storeEvents:      cfg.AGENT_STORE_EVENTS      === "true",   // default OFF
+      storeScreenshots: cfg.AGENT_STORE_SCREENSHOTS !== "false",  // default ON
     };
     for (const d of (devices || [])) {
       await enqueueCommand(d.device_id, "config-update", { intervals, flags });
@@ -124,8 +124,8 @@ export function createApp() {
           systemSeconds:       parseFloat(cfg.AGENT_SYSTEM_SECONDS)    || INTERVAL_DEFAULTS.AGENT_SYSTEM_SECONDS,
         },
         flags: {
-          storeEvents:      cfg.AGENT_STORE_EVENTS      !== "false",
-          storeScreenshots: cfg.AGENT_STORE_SCREENSHOTS !== "false",
+          storeEvents:      cfg.AGENT_STORE_EVENTS      === "true",   // default OFF
+          storeScreenshots: cfg.AGENT_STORE_SCREENSHOTS !== "false",  // default ON
         },
       });
     } catch (e) { res.status(500).json({ error: e.message }); }
