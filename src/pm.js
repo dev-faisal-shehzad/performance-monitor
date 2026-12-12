@@ -80,7 +80,12 @@ switch (cmd) {
         try { execSync(`launchctl unload "${PLIST_PATH}"`, { stdio: "pipe" }); } catch {}
         execSync(`launchctl load "${PLIST_PATH}"`, { stdio: "inherit" });
       } else if (action === "status") {
-        execSync(`launchctl list | grep performance`, { stdio: "inherit" });
+        try {
+          const out = execSync(`launchctl list | grep performance`, { stdio: "pipe" }).toString().trim();
+          console.log(out || "Service not found — may not be installed yet.");
+        } catch {
+          console.log("Service not running (not found in launchctl list).");
+        }
       } else if (action === "install") {
         execSync(`bash "${join(DIR, "deploy/macos/install.sh")}"`, { stdio: "inherit" });
       } else if (action === "uninstall") {
