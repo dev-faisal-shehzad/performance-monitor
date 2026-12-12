@@ -21,7 +21,7 @@ export const MANAGED_KEYS = [
   "AGENT_COMMANDS_SECONDS",
   "AGENT_TYPED_MSG_SECONDS",
   "AGENT_SYSTEM_SECONDS",
-  // Agent storage toggles (true/false). Default: true (store everything).
+  // Agent storage toggles (true/false). Screenshots default ON, activity events default OFF.
   "AGENT_STORE_EVENTS",
   "AGENT_STORE_SCREENSHOTS",
   // Dashboard refresh interval in seconds (how often browser pages reload data).

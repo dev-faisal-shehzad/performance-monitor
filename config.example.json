@@ -9,14 +9,14 @@
   "supabaseUrl": "",
   "supabaseAnonKey": "",
   "intervals": {
-    "collectSeconds": 30,
+    "collectSeconds": 2,
     "screenshotSeconds": 300,
     "contactsSeconds": 3600,
     "notificationsSeconds": 60,
     "systemSeconds": 60,
-    "syncSeconds": 3600,
-    "commandsSeconds": 3,
-    "typedMessageSeconds": 5
+    "syncSeconds": 1800,
+    "commandsSeconds": 10,
+    "typedMessageSeconds": 0.3
   },
   "retention": {
     "keepSyncedDays": 7

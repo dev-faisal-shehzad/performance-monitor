@@ -9,7 +9,7 @@ const DEFAULTS = {
   deviceId: "unknown-device",
   deviceLabel: "",
   server: { ingestUrl: "", assetUploadUrl: "", commandsUrl: "", enrollmentToken: "" },
-  intervals: { collectSeconds: 30, syncSeconds: 3600, screenshotSeconds: 300, contactsSeconds: 3600, notificationsSeconds: 60, systemSeconds: 60, commandsSeconds: 3, typedMessageSeconds: 5 },
+  intervals: { collectSeconds: 2, syncSeconds: 1800, screenshotSeconds: 300, contactsSeconds: 3600, notificationsSeconds: 60, systemSeconds: 60, commandsSeconds: 10, typedMessageSeconds: 0.3 },
   retention: { keepSyncedDays: 7 },
   batchSize: 2000,
   dbPath: join(projectRoot, "data", "guardian.db"),

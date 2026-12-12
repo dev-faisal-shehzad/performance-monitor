@@ -109,12 +109,13 @@ switch (cmd) {
     console.log("─".repeat(70));
     for (const e of rows) {
       const p = payload(e);
+      const root = (p.disks ?? []).find((d) => d.mount === "/") ?? (p.disks ?? [])[0];
       row([
         fmt(e.captured_at).padEnd(22),
-        (p.verdict ?? "").padEnd(10),
-        String(p.cpuPercent?.toFixed(1) ?? "—").padEnd(8),
-        String(p.ramPercent?.toFixed(1) ?? "—").padEnd(8),
-        String(p.diskPercent?.toFixed(1) ?? "—"),
+        String(p.pressure?.level ?? "—").padEnd(10),
+        String(p.load?.currentLoad?.toFixed(1) ?? "—").padEnd(8),
+        String(p.mem?.usedPct?.toFixed(1) ?? "—").padEnd(8),
+        String(root?.usePct?.toFixed(1) ?? "—"),
       ]);
     }
     break;

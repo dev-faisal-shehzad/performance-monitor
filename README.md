@@ -250,7 +250,7 @@ The Machines page → Server Config section lets you change these values live fr
 | `DASHBOARD_PASS` | — | Dashboard login password |
 | `SESSION_SECRET` | — | Cookie signing secret |
 | `SUPABASE_BUCKET` | `screenshots` | Storage bucket name |
-| `AGENT_STORE_EVENTS` | `true` | Whether to sync activity events to server |
+| `AGENT_STORE_EVENTS` | `false` | Whether to sync activity events to server |
 | `AGENT_STORE_SCREENSHOTS` | `true` | Whether to upload screenshots to server |
 
 `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` are bootstrap-only — always set via environment variables, never stored in the database.
@@ -337,7 +337,8 @@ Key settings in `config.json` (see `config.example.json` for all options):
   "intervals": {
     "collectSeconds": 2,
     "syncSeconds": 1800,
-    "commandsSeconds": 2,
+    "commandsSeconds": 10,
+    "typedMessageSeconds": 0.3,
     "screenshotSeconds": 300,
     "systemSeconds": 60
   },
