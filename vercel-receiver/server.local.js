@@ -8,6 +8,7 @@ process.env.PM_LOCAL_MODE = "1";
 import { WebSocket } from "ws";
 if (!globalThis.WebSocket) globalThis.WebSocket = WebSocket;
 
+import express from "express";
 import { readFileSync, existsSync } from "node:fs";
 import { createApp } from "./app.js";
 
