@@ -137,19 +137,53 @@ export async function getAssetFile(uuid) {
   return { buffer, contentType };
 }
 
+async function _deleteAssetForEvents(uuids) {
+  if (!uuids?.length) return;
+  const sb = supabase();
+  // Find any assets linked to these events
+  const { data: events } = await sb.from("events").select("payload").in("uuid", uuids);
+  const assetUuids = [...new Set((events || []).map(e => e.payload?.assetUuid).filter(Boolean))];
+  if (!assetUuids.length) return;
+  // Get storage paths and delete from bucket
+  const { data: assets } = await sb.from("assets").select("uuid, storage_path, device_id").in("uuid", assetUuids);
+  if (assets?.length) {
+    const paths = assets.map(a => a.storage_path).filter(Boolean);
+    if (paths.length) await sb.storage.from(BUCKET).remove(paths).catch(() => {});
+    await sb.from("assets").delete().in("uuid", assetUuids);
+    // Tell each device to drop its local copy
+    for (const a of assets) {
+      if (a.device_id) await enqueueCommand(a.device_id, "delete-asset", { uuid: a.uuid }).catch(() => {});
+    }
+  }
+}
+
 export async function deleteEvent(uuid) {
+  await _deleteAssetForEvents([uuid]);
   await supabase().from("events").delete().eq("uuid", uuid);
 }
 
 export async function deleteEvents(uuids) {
   if (!uuids?.length) return;
+  await _deleteAssetForEvents(uuids);
   await supabase().from("events").delete().in("uuid", uuids);
 }
 
 export async function deleteAllEvents({ device } = {}) {
-  let q = supabase().from("events").delete().neq("uuid", "");
+  const sb = supabase();
+  // Find all asset UUIDs first, delete from bucket
+  let q = sb.from("events").select("payload");
   if (device && device !== "all") q = q.eq("device_id", device);
-  await q;
+  const { data: events } = await q;
+  const assetUuids = [...new Set((events || []).map(e => e.payload?.assetUuid).filter(Boolean))];
+  if (assetUuids.length) {
+    const { data: assets } = await sb.from("assets").select("storage_path").in("uuid", assetUuids);
+    const paths = (assets || []).map(a => a.storage_path).filter(Boolean);
+    if (paths.length) await sb.storage.from(BUCKET).remove(paths).catch(() => {});
+    await sb.from("assets").delete().in("uuid", assetUuids);
+  }
+  let del = sb.from("events").delete().neq("uuid", "");
+  if (device && device !== "all") del = del.eq("device_id", device);
+  await del;
 }
 
 export async function deleteAsset(uuid) {
