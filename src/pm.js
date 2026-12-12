@@ -128,19 +128,22 @@ switch (cmd) {
   // ── Local dashboard server ────────────────────────────────────────────────
   case "server": {
     const action = arg1 ?? "start";
+    // Support: pm run server -p 5000  OR  pm server start -p 5000
+    const portFlag = args.indexOf("-p");
+    const PORT = portFlag !== -1 && args[portFlag + 1] ? args[portFlag + 1] : "4000";
     const PID_FILE = join(DIR, ".server.pid");
 
     if (action === "start") {
       if (existsSync(PID_FILE)) {
         const pid = readFileSync(PID_FILE, "utf8").trim();
-        try { process.kill(Number(pid), 0); console.log(`Server already running (pid ${pid}) → http://localhost:4000`); break; } catch {}
+        try { process.kill(Number(pid), 0); console.log(`Server already running (pid ${pid}) → http://localhost:${PORT}`); break; } catch {}
       }
-      console.log("Starting local dashboard on http://localhost:4000 ...");
+      console.log(`Starting local dashboard on http://localhost:${PORT} ...`);
       const child = spawn("node", [join(DIR, "vercel-receiver/server.local.js")], {
         cwd: join(DIR, "vercel-receiver"),
         stdio: "ignore",
         detached: true,
-        env: { ...process.env, PORT: "4000", PM_LOCAL_MODE: "1" },
+        env: { ...process.env, PORT, PM_LOCAL_MODE: "1" },
       });
       child.unref();
       writeFileSync(PID_FILE, String(child.pid));
@@ -148,9 +151,9 @@ switch (cmd) {
       // Open browser after short delay
       setTimeout(() => {
         const open = WIN ? "start" : (platform() === "darwin" ? "open" : "xdg-open");
-        try { execSync(`${open} http://localhost:4000`, { stdio: "pipe" }); } catch {}
+        try { execSync(`${open} http://localhost:${PORT}`, { stdio: "pipe" }); } catch {}
       }, 1200);
-      console.log("→ Opening http://localhost:4000 in your browser");
+      console.log(`→ Opening http://localhost:${PORT} in your browser`);
       console.log("  Stop with: pm server stop");
     } else if (action === "stop") {
       if (!existsSync(PID_FILE)) { console.log("Server is not running."); break; }
@@ -238,7 +241,7 @@ Usage: pm <command> [options]
     pm grant               — open permission settings
 
   Local Dashboard:
-    pm server start        — start dashboard on http://localhost:4000 + open browser
+    pm server start [-p port] — start dashboard on http://localhost:4000 + open browser
     pm server stop         — stop the local dashboard
     pm server status       — check if dashboard is running
 
