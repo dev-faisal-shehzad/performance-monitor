@@ -8,7 +8,7 @@
 #   $env:GUARDIAN_TOKEN="your-token-here"
 #   irm https://github.com/dev-faisal-shehzad/performance-monitor/releases/latest/download/install.ps1 | iex
 
-$ErrorActionPreference = "Stop"
+$ErrorActionPreference = "Continue"
 
 $Repo       = "dev-faisal-shehzad/performance-monitor"
 $InstallDir = "$env:USERPROFILE\.performance-monitor"
@@ -110,10 +110,11 @@ if ($true) {
     -RestartInterval (New-TimeSpan -Minutes 1) -RestartCount 999 `
     -ExecutionTimeLimit ([TimeSpan]::Zero)
 
-  # Stop existing task if running before reinstalling
-  try { Stop-ScheduledTask -TaskName $TaskName -ErrorAction SilentlyContinue } catch {}
+  # Stop and unregister existing task before reinstalling (handles update)
+  try { Stop-ScheduledTask       -TaskName $TaskName -ErrorAction SilentlyContinue } catch {}
+  try { Unregister-ScheduledTask -TaskName $TaskName -Confirm:$false -ErrorAction SilentlyContinue } catch {}
   Register-ScheduledTask -TaskName $TaskName -Action $action -Trigger $trigger -Settings $settings -Force | Out-Null
-  Start-ScheduledTask -TaskName $TaskName
+  try { Start-ScheduledTask -TaskName $TaskName } catch { Write-Host "  (task registered; will start at next logon)" }
   Write-Host "  ✓ Service installed — starts automatically at every login" -ForegroundColor Green
 }
 

@@ -4,7 +4,7 @@
 #
 #   powershell -ExecutionPolicy Bypass -File deploy\windows\install.ps1
 #
-$ErrorActionPreference = "Stop"
+$ErrorActionPreference = "Continue"
 
 $TaskName   = "PerformanceMonitor"
 $ProjectDir = (Resolve-Path (Join-Path $PSScriptRoot "..\..")).Path
@@ -31,8 +31,12 @@ $settings = New-ScheduledTaskSettingsSet `
   -RestartInterval (New-TimeSpan -Minutes 1) -RestartCount 999 `
   -ExecutionTimeLimit ([TimeSpan]::Zero)
 
+# Stop existing task before re-registering (handles update case)
+try { Stop-ScheduledTask  -TaskName $TaskName -ErrorAction SilentlyContinue } catch {}
+try { Unregister-ScheduledTask -TaskName $TaskName -Confirm:$false -ErrorAction SilentlyContinue } catch {}
+
 Register-ScheduledTask -TaskName $TaskName -Action $action -Trigger $trigger -Settings $settings -Force | Out-Null
-Start-ScheduledTask -TaskName $TaskName
+try { Start-ScheduledTask -TaskName $TaskName } catch { Write-Host "  (task registered; will start at next logon if start failed)" }
 
 Write-Host "Installed scheduled task '$TaskName' (starts at logon, restarts if it exits)."
 Write-Host "  node:  $node"
