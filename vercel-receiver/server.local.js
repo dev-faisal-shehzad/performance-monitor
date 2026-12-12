@@ -22,15 +22,26 @@ if (existsSync(".env")) {
 const PORT = process.env.PORT || 4000;
 const app = createApp();
 
-// Extra local-only endpoint: trigger a manual sync of the agent
-app.post("/api/local/sync", (_req, res) => {
+// Local-only endpoints: proxy commands directly to pm CLI
+function runPm(args, res) {
   import("node:child_process").then(({ execFile }) => {
     const pmBin = process.env.PM_BIN || "pm";
-    execFile(pmBin, ["sync"], { timeout: 60000 }, (err, stdout, stderr) => {
+    execFile(pmBin, args, { timeout: 60000 }, (err, stdout, stderr) => {
       if (err) return res.status(500).json({ ok: false, error: err.message, stderr });
-      res.json({ ok: true, output: stdout || "Sync triggered." });
+      res.json({ ok: true, output: stdout || "Done." });
     });
   });
+}
+app.post("/api/local/sync",    (_req, res) => runPm(["sync"],    res));
+app.post("/api/local/collect", (_req, res) => runPm(["collect"], res));
+
+// Override /api/command in local mode to run pm commands directly
+app.post("/api/command", express.json(), (req, res) => {
+  const type = req.body?.type;
+  if (type === "capture" || type === "collect") return runPm(["collect"], res);
+  if (type === "sync")    return runPm(["sync"],    res);
+  if (type === "restart") return runPm(["service", "restart"], res);
+  res.json({ ok: true, queued: false, local: true });
 });
 
 app.listen(PORT, () => {
