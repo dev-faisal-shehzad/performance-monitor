@@ -235,16 +235,17 @@ if (pushBtn) {
     }
   });
 }
-// Check auth status: show nav + push button only when logged in
-fetch("/api/auth/status").then(r => r.json()).then(({ loggedIn }) => {
-  if (loggedIn) {
-    document.getElementById("authNav").style.display = "";
-    // Show push button only on local server (not Vercel)
-    fetch("/api/local/sync", { method: "HEAD" })
-      .then(() => { document.getElementById("pushBtn").style.display = ""; })
-      .catch(() => {});
-  }
-}).catch(() => {});
+// On local server (port 4000): hide nav, show push button only
+const isLocal = location.hostname === "localhost" || location.hostname === "127.0.0.1";
+if (!isLocal) {
+  fetch("/api/auth/status").then(r => r.json()).then(({ loggedIn }) => {
+    if (loggedIn) document.getElementById("authNav").style.display = "";
+  }).catch(() => {});
+}
+// Push button: local server only
+fetch("/api/local/sync", { method: "HEAD" })
+  .then(() => { document.getElementById("pushBtn").style.display = ""; })
+  .catch(() => {});
 </script>
 </body>
 </html>
