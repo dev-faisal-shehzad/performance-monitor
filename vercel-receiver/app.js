@@ -6,7 +6,7 @@ import {
   saveAsset, getAssetFile, deleteAsset, deleteEvent, deleteEvents, deleteAllEvents,
   enqueueCommand, pendingCommands, ackCommand,
   upsertDevice, getDevices,
-} from "./lib/store.js";
+} from "./lib/store-switcher.js";
 import {
   COOKIE_NAME, parseCookies, createSession, readSession,
   sessionCookie, clearSessionCookie,
