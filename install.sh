@@ -51,7 +51,7 @@ if [ -d "$INSTALL_DIR" ]; then
   info "Updating existing install at $INSTALL_DIR"
   cd "$INSTALL_DIR"
   git fetch --tags --quiet
-  git checkout "$LATEST" --quiet 2>/dev/null || git checkout "tags/$LATEST" --quiet
+  git checkout -f "$LATEST" --quiet 2>/dev/null || git checkout -f "tags/$LATEST" --quiet
 else
   info "Installing to $INSTALL_DIR"
   git clone --depth 1 --branch "$LATEST" "https://github.com/$REPO.git" "$INSTALL_DIR" --quiet
