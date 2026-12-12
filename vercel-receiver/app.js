@@ -268,9 +268,17 @@ export function createApp() {
   });
 
   // Explicit routes for each dashboard page (Vercel CDN doesn't honour express.static extensions)
+  // Overview (/) is public; all other pages require login
   for (const page of ["screenshots", "text", "information", "machines"]) {
-    app.get(`/${page}`, (_req, res) => res.sendFile(join(PUBLIC, `${page}.html`)));
+    app.get(`/${page}`, requireSession, (_req, res) => res.sendFile(join(PUBLIC, `${page}.html`)));
   }
+
+  // API routes behind session auth
+  app.use("/api/stats",          requireSession);
+  app.use("/api/devices",        requireSession);
+  app.use("/api/events",         requireSession);
+  app.use("/api/command",        requireSession);
+  app.use("/api/config",         requireSession);
 
   // static dashboard (extensions:['html'] -> /information serves information.html)
   app.use(express.static(PUBLIC, { extensions: ["html"], setHeaders: (r) => r.setHeader("cache-control", "no-store") }));
