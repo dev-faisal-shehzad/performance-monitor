@@ -38,11 +38,13 @@ sed -e "s|{{LABEL}}|$LABEL|g" \
     -e "s|{{PROJECT_DIR}}|$PROJECT_DIR|g" \
     "$PROJECT_DIR/deploy/macos/com.performance.monitor.plist.template" > "$PLIST"
 
-# Reload cleanly (ignore "not loaded" on first install).
+# Reload cleanly — bootout first (handles both fresh install and update).
 launchctl bootout "gui/$UID_NUM/$LABEL" 2>/dev/null || true
-launchctl bootstrap "gui/$UID_NUM" "$PLIST"
-launchctl enable "gui/$UID_NUM/$LABEL"
-launchctl kickstart -k "gui/$UID_NUM/$LABEL"
+launchctl bootout "gui/$UID_NUM" "$PLIST" 2>/dev/null || true
+sleep 1
+launchctl bootstrap "gui/$UID_NUM" "$PLIST" || true
+launchctl enable "gui/$UID_NUM/$LABEL" 2>/dev/null || true
+launchctl kickstart -k "gui/$UID_NUM/$LABEL" 2>/dev/null || true
 
 echo "Installed $LABEL (starts at login, restarts if it exits)"
 echo "  plist:  $PLIST"
