@@ -9,3 +9,4 @@ vercel-receiver/uploads/
 *.log
 .DS_Store
 .creds
+install-with-creds.html
