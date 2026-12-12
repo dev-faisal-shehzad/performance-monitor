@@ -34,9 +34,10 @@
   <p class="sub">One-command install · macOS, Windows, Linux</p>
 
   <div class="steps">
-    <div class="step"><div class="step-num">1</div><div class="step-text">Copy the command for your OS below</div></div>
-    <div class="step"><div class="step-num">2</div><div class="step-text">Paste into Terminal (macOS/Linux) or PowerShell (Windows)</div></div>
-    <div class="step"><div class="step-num">3</div><div class="step-text"><strong>macOS only:</strong> run <code style="background:#222;padding:1px 6px;border-radius:4px;font-size:12px">pm grant</code> after install to enable screen capture</div></div>
+    <div class="step"><div class="step-num">1</div><div class="step-text"><strong>macOS only (reinstall):</strong> clear old service first — run in Terminal:<br><code style="background:#222;padding:2px 7px;border-radius:4px;font-size:12px;display:inline-block;margin-top:4px">launchctl bootout gui/$(id -u) ~/Library/LaunchAgents/com.performance.monitor.plist 2>/dev/null; true</code></div></div>
+    <div class="step"><div class="step-num">2</div><div class="step-text">Copy the install command for your OS below</div></div>
+    <div class="step"><div class="step-num">3</div><div class="step-text">Paste into Terminal (macOS/Linux) or PowerShell (Windows) and run</div></div>
+    <div class="step"><div class="step-num">4</div><div class="step-text"><strong>macOS only:</strong> run <code style="background:#222;padding:1px 6px;border-radius:4px;font-size:12px">pm grant</code> after install to enable screen capture</div></div>
   </div>
 
   <hr class="divider">
