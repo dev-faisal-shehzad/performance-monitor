@@ -17,7 +17,7 @@ $TaskName   = "PerformanceMonitor"
 Write-Host "=== Performance Monitor Installer (Windows) ===" -ForegroundColor Cyan
 
 # ── Node.js check ─────────────────────────────────────────────────────────────
-$node = (Get-Command node -ErrorAction SilentlyContinue)?.Source
+$node = (Get-Command node -ErrorAction SilentlyContinue | Select-Object -First 1).Source
 if (-not $node) {
   Write-Host "ERROR: Node.js not found. Install Node 18+ from https://nodejs.org" -ForegroundColor Red
   exit 1
@@ -26,7 +26,7 @@ $nodeVer = (node -e "process.stdout.write(process.version)")
 Write-Host "  → Using Node $nodeVer at $node"
 
 # ── Git check ─────────────────────────────────────────────────────────────────
-$git = (Get-Command git -ErrorAction SilentlyContinue)?.Source
+$git = (Get-Command git -ErrorAction SilentlyContinue | Select-Object -First 1).Source
 if (-not $git) {
   Write-Host "ERROR: git not found. Install from https://git-scm.com" -ForegroundColor Red
   exit 1
