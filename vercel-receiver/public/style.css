@@ -43,9 +43,9 @@ body { margin:0; background:var(--bg); color:var(--ink);
 
 /* top bar + nav */
 .top { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:4px 0 10px; }
-.top-left { display:flex; align-items:center; gap:10px; min-width:0; }
-.brand { display:flex; align-items:center; gap:10px; font-weight:750; font-size:17px; letter-spacing:-.01em; color:inherit; text-decoration:none; cursor:pointer; }
-.pagenav { display:flex; gap:16px; margin-left:12px; }
+.top-left { display:flex; align-items:center; gap:10px; }
+.brand { display:flex; align-items:center; gap:10px; font-weight:750; font-size:17px; letter-spacing:-.01em; color:inherit; text-decoration:none; cursor:pointer; white-space:nowrap; flex-shrink:0; }
+.pagenav { display:flex; gap:20px; margin-left:16px; flex-shrink:0; }
 .pagenav a { color:var(--muted); text-decoration:none; font-size:13.5px; font-weight:600;
   padding:3px 0; border-bottom:2px solid transparent; }
 .pagenav a:hover { color:var(--ink); }
