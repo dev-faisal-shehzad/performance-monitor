@@ -76,7 +76,7 @@ export function loadConfig() {
   const configPath = process.env.PM_CONFIG || join(projectRoot, "config.json");
   let fileConfig = {};
   if (existsSync(configPath)) {
-    fileConfig = JSON.parse(readFileSync(configPath, "utf8"));
+    fileConfig = JSON.parse(readFileSync(configPath, "utf8").replace(/^﻿/, ""));
   }
   const merged = deepMerge(DEFAULTS, fileConfig);
 

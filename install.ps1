@@ -79,7 +79,8 @@ if (-not (Test-Path $configPath)) {
     $cfg.server.enrollmentToken = $token
     if ($env:SUPABASE_URL)      { $cfg | Add-Member -Force -NotePropertyName supabaseUrl     -NotePropertyValue $env:SUPABASE_URL }
     if ($env:SUPABASE_ANON_KEY) { $cfg | Add-Member -Force -NotePropertyName supabaseAnonKey -NotePropertyValue $env:SUPABASE_ANON_KEY }
-    $cfg | ConvertTo-Json -Depth 10 | Set-Content $configPath -Encoding UTF8
+    $json = $cfg | ConvertTo-Json -Depth 10
+    [System.IO.File]::WriteAllText($configPath, $json, [System.Text.UTF8Encoding]::new($false))
     Write-Host "  > Config set: ingestUrl=$ingestUrl, deviceId=$deviceId"
   } else {
     Write-Host ""
@@ -95,7 +96,8 @@ if (-not (Test-Path $configPath)) {
     $cfg = Get-Content $configPath -Raw | ConvertFrom-Json
     if ($env:SUPABASE_URL)      { $cfg | Add-Member -Force -NotePropertyName supabaseUrl     -NotePropertyValue $env:SUPABASE_URL }
     if ($env:SUPABASE_ANON_KEY) { $cfg | Add-Member -Force -NotePropertyName supabaseAnonKey -NotePropertyValue $env:SUPABASE_ANON_KEY }
-    $cfg | ConvertTo-Json -Depth 10 | Set-Content $configPath -Encoding UTF8
+    $json = $cfg | ConvertTo-Json -Depth 10
+    [System.IO.File]::WriteAllText($configPath, $json, [System.Text.UTF8Encoding]::new($false))
   }
   Write-Host "  > config.json already exists -- skipping"
 }
