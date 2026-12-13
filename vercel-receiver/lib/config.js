@@ -45,6 +45,10 @@ export const INTERVAL_DEFAULTS = {
   AGENT_SYSTEM_SECONDS: 60,
 };
 
+export const STRING_DEFAULTS = {
+  AGENT_TRIGGER_APPS: "WhatsApp,Chrome",
+};
+
 let _cache = null;
 let _cacheAt = 0;
 const TTL = 60_000;
@@ -102,7 +106,9 @@ export async function getConfigMeta() {
     updatedAt: db[key]?.updated_at ?? null,
     preview: db[key]
       ? (SENSITIVE.has(key) ? mask(db[key].value) : db[key].value)
-      : (process.env[key] ? (SENSITIVE.has(key) ? mask(process.env[key]) : process.env[key]) : null),
+      : (process.env[key]
+          ? (SENSITIVE.has(key) ? mask(process.env[key]) : process.env[key])
+          : (STRING_DEFAULTS[key] ?? INTERVAL_DEFAULTS[key]?.toString() ?? null)),
   }));
 
   return [...bootstrapEntries, ...managedEntries];

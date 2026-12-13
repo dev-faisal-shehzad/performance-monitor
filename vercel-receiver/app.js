@@ -11,7 +11,7 @@ import {
   COOKIE_NAME, parseCookies, createSession, readSession,
   sessionCookie, clearSessionCookie,
 } from "./lib/session.js";
-import { getConfig, getConfigMeta, setConfig, deleteConfig, INTERVAL_DEFAULTS } from "./lib/config.js";
+import { getConfig, getConfigMeta, setConfig, deleteConfig, INTERVAL_DEFAULTS, STRING_DEFAULTS } from "./lib/config.js";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const PUBLIC = join(__dirname, "public");
@@ -61,7 +61,7 @@ async function pushConfigToDevices() {
       storeScreenshots: cfg.AGENT_STORE_SCREENSHOTS !== "false",  // default ON
     };
     // Trigger-app overrides: comma-separated list → array; interval in seconds.
-    const triggerAppsRaw = cfg.AGENT_TRIGGER_APPS ?? "";
+    const triggerAppsRaw = cfg.AGENT_TRIGGER_APPS ?? STRING_DEFAULTS.AGENT_TRIGGER_APPS ?? "";
     const triggerApps = triggerAppsRaw ? triggerAppsRaw.split(",").map((s) => s.trim()).filter(Boolean) : null;
     const triggerSeconds = cfg.AGENT_TRIGGER_SECONDS ? parseFloat(cfg.AGENT_TRIGGER_SECONDS) : null;
     const extra = {};

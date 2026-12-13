@@ -52,7 +52,7 @@
   <div id="cfgGrid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:12px"></div>
 
   <!-- Edit modal -->
-  <div id="cfgModal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:100;align-items:center;justify-content:center">
+  <div id="cfgModal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.7);z-index:9999;align-items:center;justify-content:center;backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px)">
     <div style="background:var(--card);border:1px solid var(--line);border-radius:14px;padding:24px 28px;width:min(440px,90vw);display:flex;flex-direction:column;gap:14px">
       <h3 id="cfgModalTitle" style="margin:0;font-size:16px"></h3>
       <div style="font-size:12px;color:var(--muted)" id="cfgModalDesc"></div>
@@ -160,10 +160,12 @@ const SOURCE_LABEL = { db: "DB (overrides env)", env: "env var", missing: "⚠ n
 const SOURCE_COLOR = { db: "var(--ok)", env: "var(--muted)", missing: "var(--high)" };
 
 const BOOL_KEYS = new Set(["AGENT_STORE_EVENTS", "AGENT_STORE_SCREENSHOTS"]);
+// Server defaults: AGENT_STORE_EVENTS=false, AGENT_STORE_SCREENSHOTS=true
+const BOOL_DEFAULT_ON = new Set(["AGENT_STORE_SCREENSHOTS"]);
 const BOOL_LABELS = { AGENT_STORE_EVENTS: "Store activity & messages on server", AGENT_STORE_SCREENSHOTS: "Store screenshots on server" };
 const KEY_LABELS = {
   DASHBOARD_REFRESH_SECONDS: "Dashboard refresh interval (seconds, default 1800 = 30 min)",
-  AGENT_TRIGGER_APPS: "Apps that trigger rapid screenshots when in front (comma-separated, e.g. WhatsApp,Chrome)",
+  AGENT_TRIGGER_APPS: "Apps that trigger rapid screenshots when in front (comma-separated, e.g. WhatsApp,Chrome) — default: WhatsApp,Chrome",
   AGENT_TRIGGER_SECONDS: "Screenshot interval (seconds) for trigger apps (default 2)",
 };
 
@@ -173,7 +175,8 @@ function renderConfig() {
   if (!cfgMeta.length) { el.innerHTML = '<div class="empty-state">Could not load config.</div>'; return; }
   el.innerHTML = cfgMeta.map(c => {
     if (BOOL_KEYS.has(c.key) && !c.readonly) {
-      const isOn = !c.preview || c.preview === "true";
+      const defaultOn = BOOL_DEFAULT_ON.has(c.key);
+      const isOn = c.source === "missing" ? defaultOn : c.preview === "true";
       return `<div class="mcard" style="gap:8px">
         <div style="display:flex;align-items:center;justify-content:space-between;gap:8px">
           <span style="font-weight:700;font-family:monospace;font-size:13px">${esc(c.key)}</span>
