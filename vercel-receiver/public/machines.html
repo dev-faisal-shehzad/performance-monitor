@@ -251,7 +251,7 @@ async function resetCfgKey(key) {
 }
 
 // Update / Restart buttons on machine cards
-document.getElementById("machines").addEventListener("click", async e => {
+document.getElementById("grid").addEventListener("click", async e => {
   const upd = e.target.closest(".updbtn");
   const rst = e.target.closest(".rstbtn");
   if (!upd && !rst) return;
