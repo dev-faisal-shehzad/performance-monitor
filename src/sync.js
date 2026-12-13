@@ -55,7 +55,7 @@ export class SyncClient {
     let firstBatch = true;
     for (;;) {
       let batch = this.repo.getUnsynced(this.config.batchSize);
-      if (screenshotOnly) batch = batch.filter((e) => e.type === "screenshot");
+      if (screenshotOnly) batch = batch.filter((e) => e.type === "screenshot" || e.type === "typed_message");
       if (batch.length === 0) {
         // Send empty heartbeat on first iteration so device is registered.
         if (!firstBatch) break;
