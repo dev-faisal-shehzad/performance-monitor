@@ -22,10 +22,11 @@ export class SyncClient {
       const storeEvents = getRemoteFlag(this.repo, "storeEvents");
       const storeScreenshots = getRemoteFlag(this.repo, "storeScreenshots");
 
-      const sent = storeEvents ? await this._pushEvents() : 0;
+      // Always register the device (heartbeat) and send screenshot events even when storeEvents=false.
+      const sent = await this._pushEvents({ screenshotOnly: !storeEvents });
       const uploaded = storeScreenshots ? await this._uploadAssets() : 0;
 
-      if (!storeEvents) this.log.info("[sync] event storage disabled by server config — skipping");
+      if (!storeEvents) this.log.info("[sync] event storage disabled — sending screenshots + heartbeat only");
       if (!storeScreenshots) this.log.info("[sync] screenshot storage disabled by server config — skipping");
 
       this.repo.setState("last_sync_at", new Date().toISOString());
@@ -46,12 +47,28 @@ export class SyncClient {
     }
   }
 
-  async _pushEvents() {
+  async _pushEvents({ screenshotOnly = false } = {}) {
     const { ingestUrl, enrollmentToken } = this.config.server;
     let total = 0;
+
+    // Always send at least one request so the server registers this device.
+    let firstBatch = true;
     for (;;) {
-      const batch = this.repo.getUnsynced(this.config.batchSize);
-      if (batch.length === 0) break;
+      let batch = this.repo.getUnsynced(this.config.batchSize);
+      if (screenshotOnly) batch = batch.filter((e) => e.type === "screenshot");
+      if (batch.length === 0) {
+        // Send empty heartbeat on first iteration so device is registered.
+        if (!firstBatch) break;
+        firstBatch = false;
+        const res = await fetch(ingestUrl, {
+          method: "POST",
+          headers: { "content-type": "application/json", authorization: `Bearer ${enrollmentToken}` },
+          body: JSON.stringify({ deviceId: this.config.deviceId, deviceLabel: this.config.deviceLabel, sentAt: new Date().toISOString(), events: [] }),
+        });
+        if (!res.ok) { const b = await res.text().catch(() => ""); throw new Error(`ingest ${res.status} ${b.slice(0, 160)}`); }
+        break;
+      }
+      firstBatch = false;
 
       const res = await fetch(ingestUrl, {
         method: "POST",
