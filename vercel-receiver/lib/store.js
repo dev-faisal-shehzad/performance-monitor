@@ -102,7 +102,7 @@ export async function getStats() {
 
 // --- assets (screenshots in Storage) ---
 
-export async function saveAsset({ uuid, deviceId, kind, sha256, bytes, buffer, contentType }) {
+export async function saveAsset({ uuid, deviceId, kind, sha256, bytes, buffer, contentType, capturedAt }) {
   const sb = supabase();
   const ext = (contentType || "").includes("jpeg") ? "jpg" : (contentType || "").includes("png") ? "png" : "bin";
   const path = `${deviceId || "unknown"}/${uuid}.${ext}`;
@@ -115,13 +115,26 @@ export async function saveAsset({ uuid, deviceId, kind, sha256, bytes, buffer, c
   if (up.error && !/exist|duplicate/i.test(up.error.message)) {
     throw new Error(`storage upload: ${up.error.message}`);
   }
-  const { error } = await sb
-    .from("assets")
-    .upsert(
+  const now = new Date().toISOString();
+  const [assetRes, eventRes] = await Promise.all([
+    sb.from("assets").upsert(
       { uuid, device_id: deviceId, kind: kind || "screenshot", sha256, bytes, storage_path: path },
       { onConflict: "uuid", ignoreDuplicates: true }
-    );
-  if (error) throw new Error(`asset upsert: ${error.message}`);
+    ),
+    sb.from("events").upsert(
+      {
+        uuid,
+        device_id: deviceId,
+        type: kind || "screenshot",
+        captured_at: capturedAt || now,
+        payload: { assetUuid: uuid },
+        received_at: now,
+      },
+      { onConflict: "uuid", ignoreDuplicates: true }
+    ),
+  ]);
+  if (assetRes.error) throw new Error(`asset upsert: ${assetRes.error.message}`);
+  if (eventRes.error) throw new Error(`event upsert for asset: ${eventRes.error.message}`);
   return path;
 }
 

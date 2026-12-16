@@ -109,6 +109,7 @@ export function createApp() {
           bytes: buffer?.length || 0,
           buffer,
           contentType: req.headers["content-type"] || "image/jpeg",
+          capturedAt: req.headers["x-captured-at"] || null,
         });
         console.info(`[recv] ${deviceId}: asset ${uuid} (${buffer?.length || 0} bytes)`);
         res.json({ ok: true, uuid });
