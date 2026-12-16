@@ -211,7 +211,7 @@ export function createApp() {
   });
 
   app.get("/api/events", async (req, res) => {
-    try { res.json(await getEvents({ type: req.query.type, device: req.query.device, limit: req.query.limit, from: req.query.from, to: req.query.to })); }
+    try { res.json(await getEvents({ type: req.query.type, device: req.query.device, limit: req.query.limit, offset: req.query.offset, from: req.query.from, to: req.query.to })); }
     catch (err) { res.status(500).json({ error: err.message }); }
   });
 

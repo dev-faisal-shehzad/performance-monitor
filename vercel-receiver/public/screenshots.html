@@ -227,10 +227,15 @@ document.getElementById("delSelBtn").onclick = async () => {
 };
 function updateGalMore() {
   const more = document.getElementById("galMore");
+  if (!more) return;
   const remaining = Math.max(0, shotList.length - galShown);
-  more.textContent = remaining
-    ? `Scroll for ${Math.min(GAL_PAGE, remaining)} more — ${galShown} of ${shotList.length}`
-    : (shotList.length > GAL_PAGE ? `All ${shotList.length} shown` : "");
+  if (remaining > 0) {
+    more.textContent = `Scroll for ${Math.min(GAL_PAGE, remaining)} more — ${galShown} of ${shotList.length}${hasMore ? "+" : ""}`;
+  } else if (hasMore) {
+    more.textContent = `Loading more from server…`;
+  } else {
+    more.textContent = shotList.length > GAL_PAGE ? `All ${shotList.length} shown` : "";
+  }
 }
 // Load the next page as the sentinel nears the viewport bottom. A scroll-
 // position check is more reliable than IntersectionObserver on a fast fling.
@@ -344,7 +349,12 @@ document.getElementById("dtClear").onclick = () => {
   load();
 };
 
-// Machine filter — overrides global getDevice for this page
+const FETCH_PAGE = 200; // how many to load per server request
+let serverOffset = 0;
+let hasMore = true;
+let isLoadingMore = false;
+
+// Machine filter — reads from dropdown, not URL
 function getCapDevice() {
   return document.getElementById("machineFilter")?.value || "all";
 }
@@ -369,14 +379,21 @@ async function loadMachines() {
 
 document.getElementById("machineFilter").onchange = () => { galShown = GAL_PAGE; selSet.clear(); load(); };
 
+async function fetchPage(offset) {
+  const dev = getCapDevice();
+  const qs = dev === "all" ? "" : `&device=${encodeURIComponent(dev)}`;
+  return fetch(`/api/events?type=screenshot&limit=${FETCH_PAGE}&offset=${offset}${qs}${dateParams()}`).then(r => r.json());
+}
+
 async function load() {
   const loader = document.getElementById("loader");
   if (loader) loader.style.display = "flex";
   document.getElementById("gallery").innerHTML = "";
+  shotList = []; galShown = GAL_PAGE; serverOffset = 0; hasMore = true; selSet.clear();
   try {
-    const dev = getCapDevice();
-    const qs = dev === "all" ? "" : `&device=${encodeURIComponent(dev)}`;
-    const events = await fetch(`/api/events?type=screenshot&limit=500${qs}${dateParams()}`).then(r => r.json());
+    const events = await fetchPage(0);
+    serverOffset = events.length;
+    hasMore = events.length >= FETCH_PAGE;
     renderGallery(events);
   } catch (err) {
     document.getElementById("gallery").innerHTML = `<div class="empty-state">Can't reach the receiver: ${esc(err.message)}</div>`;
@@ -384,6 +401,31 @@ async function load() {
     if (loader) loader.style.display = "none";
   }
 }
+
+async function loadMore() {
+  if (!hasMore || isLoadingMore) return;
+  isLoadingMore = true;
+  const more = document.getElementById("galMore");
+  if (more) more.textContent = "Loading more…";
+  try {
+    const events = await fetchPage(serverOffset);
+    if (!events.length) { hasMore = false; updateGalMore(); return; }
+    serverOffset += events.length;
+    hasMore = events.length >= FETCH_PAGE;
+    const newShots = events.filter(e => e.type === "screenshot" && e.asset_uuid);
+    shotList.push(...newShots);
+    galShown = shotList.length;
+    document.getElementById("shotHint").textContent = shotList.length + (hasMore ? "+" : "") + " total";
+    paintGallery();
+  } catch {}
+  finally { isLoadingMore = false; }
+}
+
+// Infinite scroll — load next page when galMore is near visible
+const moreObserver = new IntersectionObserver(entries => {
+  if (entries[0].isIntersecting && hasMore) loadMore();
+}, { rootMargin: "400px" });
+moreObserver.observe(document.getElementById("galMore"));
 
 loadMachines();
 load();

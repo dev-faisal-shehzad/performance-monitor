@@ -54,8 +54,9 @@ export async function getDevices() {
   return data ?? [];
 }
 
-export async function getEvents({ type, device, limit = 100, from, to }) {
-  const cap = Math.min(Number(limit) || 100, 1000);
+export async function getEvents({ type, device, limit = 100, offset = 0, from, to }) {
+  const cap = Math.min(Number(limit) || 100, 2000);
+  const skip = Math.max(Number(offset) || 0, 0);
   const sb = supabase();
 
   // For screenshots: merge events table + assets table so old uploads
@@ -79,13 +80,16 @@ export async function getEvents({ type, device, limit = 100, from, to }) {
     if (from) aq = aq.gte("received_at", from);
     if (to)   aq = aq.lte("received_at", to);
 
+    // Fetch a larger window so we have enough after dedup; apply offset after merge
+    const fetchCap = cap + skip;
+    eq = eq.limit(fetchCap);
+    aq = aq.limit(fetchCap);
+
     const [evRes, asRes] = await Promise.all([eq, aq]);
     if (evRes.error) throw new Error(`events select: ${evRes.error.message}`);
 
-    // Build a set of uuids already in events
     const seen = new Set((evRes.data ?? []).map(r => r.uuid));
 
-    // Convert event rows
     const fromEvents = (evRes.data ?? []).map(r => ({
       uuid: r.uuid,
       device_id: r.device_id,
@@ -96,7 +100,6 @@ export async function getEvents({ type, device, limit = 100, from, to }) {
       asset_uuid: r.payload?.assetUuid ?? r.uuid,
     }));
 
-    // Add asset rows that have no event record
     const fromAssets = (asRes.error ? [] : (asRes.data ?? []))
       .filter(a => !seen.has(a.uuid))
       .map(a => ({
@@ -109,10 +112,9 @@ export async function getEvents({ type, device, limit = 100, from, to }) {
         asset_uuid: a.uuid,
       }));
 
-    // Merge, sort newest first, cap to limit
     return [...fromEvents, ...fromAssets]
       .sort((a, b) => new Date(b.received_at) - new Date(a.received_at))
-      .slice(0, cap);
+      .slice(skip, skip + cap);
   }
 
   // All other event types: query events table only
@@ -120,7 +122,7 @@ export async function getEvents({ type, device, limit = 100, from, to }) {
     .from("events")
     .select("uuid, device_id, type, captured_at, payload, received_at")
     .order("received_at", { ascending: false })
-    .limit(cap);
+    .range(skip, skip + cap - 1);
   if (type) q = q.eq("type", type);
   if (device && device !== "all") q = q.eq("device_id", device);
   if (from) q = q.gte("received_at", from);
