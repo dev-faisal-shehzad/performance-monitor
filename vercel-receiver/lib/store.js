@@ -273,7 +273,7 @@ export async function deleteAsset(uuid) {
 
 // --- commands ---
 
-const COMMAND_TYPES = new Set(["capture", "sync", "restart", "delete-asset"]);
+const COMMAND_TYPES = new Set(["capture", "sync", "restart", "update", "delete-asset"]);
 
 export async function enqueueCommand(deviceId, type, payload = null) {
   if (!COMMAND_TYPES.has(type)) return { ok: false, error: "unknown command" };

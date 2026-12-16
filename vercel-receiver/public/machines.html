@@ -274,11 +274,18 @@ document.getElementById("grid").addEventListener("click", async e => {
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ type, deviceId }),
     });
-    if (!r.ok) throw new Error(await r.text());
-    btn.textContent = upd ? "⬆ Sent!" : "↺ Sent!";
+    const json = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(json.error || r.statusText);
+    btn.textContent = upd ? "⬆ Queued" : "↺ Queued";
+    // If machine is offline, let the user know it will run on next check-in
+    const card = btn.closest(".mcard");
+    const isOffline = card?.querySelector(".mcard-dot")?.style.background === "var(--high)";
+    if (isOffline) {
+      await uiConfirm(`Command queued. "${deviceId}" is currently offline — it will run automatically when the machine comes back online.`, { ok: "OK", cancel: false });
+    }
   } catch (err) {
     btn.textContent = label;
-    alert("Error: " + err.message);
+    await uiConfirm(`Failed to queue command: ${err.message}`, { ok: "OK", cancel: false });
   } finally {
     btn.disabled = false;
     setTimeout(() => { btn.textContent = upd ? "⬆ Update" : "↺ Restart"; }, 3000);
