@@ -55,19 +55,78 @@ export async function getDevices() {
 }
 
 export async function getEvents({ type, device, limit = 100, from, to }) {
-  let q = supabase()
+  const cap = Math.min(Number(limit) || 100, 1000);
+  const sb = supabase();
+
+  // For screenshots: merge events table + assets table so old uploads
+  // (before the event-on-upload fix) are still visible.
+  if (type === "screenshot") {
+    let eq = sb.from("events")
+      .select("uuid, device_id, type, captured_at, payload, received_at")
+      .eq("type", "screenshot")
+      .order("received_at", { ascending: false })
+      .limit(cap);
+    if (device && device !== "all") eq = eq.eq("device_id", device);
+    if (from) eq = eq.gte("received_at", from);
+    if (to)   eq = eq.lte("received_at", to);
+
+    let aq = sb.from("assets")
+      .select("uuid, device_id, kind, received_at")
+      .eq("kind", "screenshot")
+      .order("received_at", { ascending: false })
+      .limit(cap);
+    if (device && device !== "all") aq = aq.eq("device_id", device);
+    if (from) aq = aq.gte("received_at", from);
+    if (to)   aq = aq.lte("received_at", to);
+
+    const [evRes, asRes] = await Promise.all([eq, aq]);
+    if (evRes.error) throw new Error(`events select: ${evRes.error.message}`);
+
+    // Build a set of uuids already in events
+    const seen = new Set((evRes.data ?? []).map(r => r.uuid));
+
+    // Convert event rows
+    const fromEvents = (evRes.data ?? []).map(r => ({
+      uuid: r.uuid,
+      device_id: r.device_id,
+      type: r.type,
+      captured_at: r.captured_at,
+      received_at: r.received_at,
+      payload: r.payload ?? {},
+      asset_uuid: r.payload?.assetUuid ?? r.uuid,
+    }));
+
+    // Add asset rows that have no event record
+    const fromAssets = (asRes.error ? [] : (asRes.data ?? []))
+      .filter(a => !seen.has(a.uuid))
+      .map(a => ({
+        uuid: a.uuid,
+        device_id: a.device_id,
+        type: "screenshot",
+        captured_at: a.received_at,
+        received_at: a.received_at,
+        payload: { assetUuid: a.uuid },
+        asset_uuid: a.uuid,
+      }));
+
+    // Merge, sort newest first, cap to limit
+    return [...fromEvents, ...fromAssets]
+      .sort((a, b) => new Date(b.received_at) - new Date(a.received_at))
+      .slice(0, cap);
+  }
+
+  // All other event types: query events table only
+  let q = sb
     .from("events")
     .select("uuid, device_id, type, captured_at, payload, received_at")
     .order("received_at", { ascending: false })
-    .limit(Math.min(Number(limit) || 100, 1000));
+    .limit(cap);
   if (type) q = q.eq("type", type);
   if (device && device !== "all") q = q.eq("device_id", device);
   if (from) q = q.gte("received_at", from);
-  if (to) q = q.lte("received_at", to);
+  if (to)   q = q.lte("received_at", to);
   const { data, error } = await q;
   if (error) throw new Error(`events select: ${error.message}`);
-  // Match the SQLite server's shape: expose asset_uuid (from payload) for the
-  // screenshot thumbnail links.
   return (data ?? []).map((r) => ({
     uuid: r.uuid,
     device_id: r.device_id,
