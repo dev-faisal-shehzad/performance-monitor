@@ -242,17 +242,37 @@ export async function deleteEvents(uuids) {
 
 export async function deleteAllEvents({ device } = {}) {
   const sb = supabase();
-  // Find all asset UUIDs first, delete from bucket
-  let q = sb.from("events").select("payload");
-  if (device && device !== "all") q = q.eq("device_id", device);
-  const { data: events } = await q;
-  const assetUuids = [...new Set((events || []).map(e => e.payload?.assetUuid).filter(Boolean))];
-  if (assetUuids.length) {
-    const { data: assets } = await sb.from("assets").select("storage_path").in("uuid", assetUuids);
-    const paths = (assets || []).map(a => a.storage_path).filter(Boolean);
-    if (paths.length) await sb.storage.from(BUCKET).remove(paths).catch(() => {});
-    await sb.from("assets").delete().in("uuid", assetUuids);
+  // Delete ALL assets from storage for this device (or all devices)
+  // — covers both assets-table rows AND orphan files in storage.
+  let aq = sb.from("assets").select("storage_path");
+  if (device && device !== "all") aq = aq.eq("device_id", device);
+  const { data: assets } = await aq;
+  const paths = (assets || []).map(a => a.storage_path).filter(Boolean);
+  if (paths.length) await sb.storage.from(BUCKET).remove(paths).catch(() => {});
+
+  // Also purge orphan storage files by listing device folders
+  const { data: folders } = await sb.storage.from(BUCKET).list("").catch(() => ({ data: null }));
+  if (folders) {
+    const targetFolders = device && device !== "all"
+      ? folders.filter(f => f.id === null && f.name === device)
+      : folders.filter(f => f.id === null);
+    for (const folder of targetFolders) {
+      let more = true; let offset = 0;
+      while (more) {
+        const { data: files } = await sb.storage.from(BUCKET).list(folder.name, { limit: 1000, offset }).catch(() => ({ data: null }));
+        if (!files?.length) { more = false; break; }
+        const filePaths = files.map(f => `${folder.name}/${f.name}`);
+        await sb.storage.from(BUCKET).remove(filePaths).catch(() => {});
+        offset += files.length;
+        if (files.length < 1000) more = false;
+      }
+    }
   }
+
+  let assetDel = sb.from("assets").delete().neq("uuid", "");
+  if (device && device !== "all") assetDel = assetDel.eq("device_id", device);
+  await assetDel;
+
   let del = sb.from("events").delete().neq("uuid", "");
   if (device && device !== "all") del = del.eq("device_id", device);
   await del;
@@ -261,13 +281,37 @@ export async function deleteAllEvents({ device } = {}) {
 export async function deleteAsset(uuid) {
   const sb = supabase();
   const { data: row } = await sb.from("assets").select("storage_path, device_id").eq("uuid", uuid).maybeSingle();
-  if (row?.storage_path) {
-    try { await sb.storage.from(BUCKET).remove([row.storage_path]); } catch { /* best effort */ }
+
+  // Build candidate paths: from the DB record (exact) + constructed fallbacks
+  // for files that may have been uploaded without an assets table row.
+  const paths = new Set();
+  if (row?.storage_path) paths.add(row.storage_path);
+
+  // If DB has no record (orphan), search all device folders for this uuid
+  if (!row?.storage_path) {
+    const { data: folders } = await sb.storage.from(BUCKET).list("").catch(() => ({ data: null }));
+    if (folders) {
+      const searches = folders
+        .filter(f => f.id === null) // folders have id=null
+        .map(folder =>
+          sb.storage.from(BUCKET).list(folder.name, { search: uuid })
+            .then(({ data: files }) => (files || []).forEach(f => paths.add(`${folder.name}/${f.name}`)))
+            .catch(() => {})
+        );
+      await Promise.all(searches);
+    }
+    // Also try constructed paths with common extensions as a last resort
+    for (const ext of ["jpg", "png", "bin"]) {
+      paths.add(`${row?.device_id || "unknown"}/${uuid}.${ext}`);
+    }
+  }
+
+  if (paths.size) {
+    const { error } = await sb.storage.from(BUCKET).remove([...paths]);
+    if (error) console.error(`[deleteAsset] storage remove error: ${error.message}`);
   }
   await sb.from("assets").delete().eq("uuid", uuid);
-  // Also drop the matching screenshot event(s).
   await sb.from("events").delete().filter("payload->>assetUuid", "eq", uuid);
-  // Tell the owning device to drop its local copy in data/screenshots too.
   if (row?.device_id) await enqueueCommand(row.device_id, "delete-asset", { uuid });
 }
 
