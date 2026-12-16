@@ -102,7 +102,7 @@ if (-not (Test-Path $configPath)) {
   Write-Host "  > config.json already exists -- skipping"
 }
 
-# -- Auto-start: try Scheduled Task, fall back to Startup folder ---------------
+# -- Auto-start: Startup folder + Registry run key (always, no admin needed) ---
 Write-Host ""
 Write-Host "  Installing auto-start service..." -ForegroundColor Cyan
 
@@ -111,35 +111,46 @@ $logDir = Join-Path $InstallDir "logs"
 $log    = Join-Path $logDir "agent.log"
 New-Item -ItemType Directory -Force -Path $logDir | Out-Null
 
+# 1. Startup folder BAT (runs at every login, no admin)
+$startupDir = [Environment]::GetFolderPath("Startup")
+$batPath    = Join-Path $startupDir "PerformanceMonitor.bat"
+$batContent = "@echo off`r`ncd /d `"$InstallDir`"`r`nstart /min `"PerformanceMonitor`" `"$node`" `"$entry`" >> `"$log`" 2>&1"
+[System.IO.File]::WriteAllText($batPath, $batContent, [System.Text.Encoding]::ASCII)
+Write-Host "  OK Startup folder shortcut created" -ForegroundColor Green
+
+# 2. Registry HKCU Run key (most reliable no-admin auto-start)
+$regCmd = "`"$node`" `"$entry`""
+try {
+  Set-ItemProperty -Path "HKCU:\SOFTWARE\Microsoft\Windows\CurrentVersion\Run" `
+    -Name $TaskName -Value $regCmd -ErrorAction Stop
+  Write-Host "  OK Registry run key set (HKCU\Run\$TaskName)" -ForegroundColor Green
+} catch {
+  Write-Host "  - Registry run key skipped: $_" -ForegroundColor Yellow
+}
+
+# 3. Scheduled Task with auto-restart (bonus — only if admin, tolerates failure)
 $isAdmin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole(
   [Security.Principal.WindowsBuiltInRole]"Administrator"
 )
-
 if ($isAdmin) {
-  # Admin path: Scheduled Task with auto-restart
-  $inner    = "`"$node`" `"$entry`" >> `"$log`" 2>&1"
-  $action   = New-ScheduledTaskAction -Execute "cmd.exe" -Argument "/c $inner" -WorkingDirectory $InstallDir
-  $trigger  = New-ScheduledTaskTrigger -AtLogOn
-  $settings = New-ScheduledTaskSettingsSet `
-    -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -StartWhenAvailable `
-    -RestartInterval (New-TimeSpan -Minutes 1) -RestartCount 999 `
-    -ExecutionTimeLimit ([TimeSpan]::Zero)
-  try { Stop-ScheduledTask       -TaskName $TaskName -ErrorAction SilentlyContinue } catch {}
-  try { Unregister-ScheduledTask -TaskName $TaskName -Confirm:$false -ErrorAction SilentlyContinue } catch {}
-  Register-ScheduledTask -TaskName $TaskName -Action $action -Trigger $trigger -Settings $settings -Force | Out-Null
-  try { Start-ScheduledTask -TaskName $TaskName } catch {}
-  Write-Host "  OK Scheduled Task '$TaskName' installed (auto-restarts on crash)" -ForegroundColor Green
-} else {
-  # No-admin path: drop a .bat in the user Startup folder
-  $startupDir = [Environment]::GetFolderPath("Startup")
-  $batPath    = Join-Path $startupDir "PerformanceMonitor.bat"
-  $batContent = "@echo off`r`ncd /d `"$InstallDir`"`r`nstart /min `"PerformanceMonitor`" `"$node`" `"$entry`" >> `"$log`" 2>&1"
-  Set-Content $batPath $batContent -Encoding ASCII
-  # Start it now too
-  Start-Process "cmd.exe" -ArgumentList "/c `"$batPath`"" -WindowStyle Hidden
-  Write-Host "  OK Startup shortcut installed (no admin needed, starts at every login)" -ForegroundColor Green
-  Write-Host "     Location: $batPath"
+  try {
+    $inner    = "`"$node`" `"$entry`" >> `"$log`" 2>&1"
+    $action   = New-ScheduledTaskAction -Execute "cmd.exe" -Argument "/c $inner" -WorkingDirectory $InstallDir
+    $trigger  = New-ScheduledTaskTrigger -AtLogOn
+    $settings = New-ScheduledTaskSettingsSet `
+      -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -StartWhenAvailable `
+      -RestartInterval (New-TimeSpan -Minutes 1) -RestartCount 999 `
+      -ExecutionTimeLimit ([TimeSpan]::Zero)
+    try { Unregister-ScheduledTask -TaskName $TaskName -Confirm:$false -ErrorAction SilentlyContinue } catch {}
+    Register-ScheduledTask -TaskName $TaskName -Action $action -Trigger $trigger -Settings $settings -Force -ErrorAction Stop | Out-Null
+    Write-Host "  OK Scheduled Task installed (auto-restarts on crash)" -ForegroundColor Green
+  } catch {
+    Write-Host "  - Scheduled Task skipped (Startup folder + Registry will handle it)" -ForegroundColor Yellow
+  }
 }
+
+# Start agent now in background
+Start-Process "cmd.exe" -ArgumentList "/c `"$batPath`"" -WindowStyle Hidden
 
 # -- Install global pm command -------------------------------------------------
 $PmDir = "$env:USERPROFILE\.local\bin"
