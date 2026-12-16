@@ -52,6 +52,11 @@
   <div class="sec" style="flex-wrap:wrap;gap:8px">
     <h2>Cap</h2><span class="hint" id="shotHint"></span>
     <div style="display:flex;align-items:center;gap:8px;margin-left:auto;flex-wrap:wrap">
+      <!-- Machine filter -->
+      <select id="machineFilter" style="font-size:12px;background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:3px 8px;color:var(--ink);cursor:pointer">
+        <option value="all">All machines</option>
+      </select>
+      <!-- Date filters -->
       <label style="font-size:12px;color:var(--muted);display:flex;align-items:center;gap:5px">
         From <input type="datetime-local" id="dtFrom" style="font-size:12px;background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:3px 6px;color:var(--ink)" />
       </label>
@@ -60,14 +65,16 @@
       </label>
       <button class="pgbtn" id="dtClear" type="button" style="font-size:12px;padding:3px 10px">Clear</button>
     </div>
-    <button class="pgbtn" id="selAllBtn" type="button">Select all</button>
-    <button class="pgbtn" id="delAllBtn" type="button" style="color:var(--high);border-color:var(--high)">✕ Delete All</button>
+  </div>
+  <div class="sec" style="gap:8px;flex-wrap:wrap">
+    <button class="pgbtn" id="selAllBtn" type="button">Select page</button>
     <div class="sel-toolbar" id="selToolbar" style="display:none;align-items:center;gap:8px">
       <span class="hint" id="selCount"></span>
       <button class="pgbtn" id="dlSelBtn" type="button">⬇ Download</button>
-      <button class="pgbtn" id="delSelBtn" type="button" style="color:var(--high);border-color:var(--high)">✕ Delete</button>
+      <button class="pgbtn" id="delSelBtn" type="button" style="color:var(--high);border-color:var(--high)">✕ Delete selected</button>
       <button class="pgbtn" id="clearSelBtn" type="button">Clear</button>
     </div>
+    <button class="pgbtn" id="delAllBtn" type="button" style="color:var(--high);border-color:var(--high);margin-left:auto">✕ Delete ALL data</button>
   </div>
   <div class="page-loader" id="loader"><div class="spin"></div>Loading…</div>
   <div class="gallery" id="gallery"></div>
@@ -175,7 +182,7 @@ document.getElementById("selAllBtn").onclick = () => {
 document.getElementById("clearSelBtn").onclick = () => { selSet.clear(); updateSelUI(); };
 
 document.getElementById("delAllBtn").onclick = async () => {
-  const dev = getDevice();
+  const dev = getCapDevice();
   const label = dev && dev !== "all" ? `all Cap screenshots for this machine` : `ALL Cap screenshots for ALL machines`;
   if (!(await uiConfirm(`Delete ${label}? This also removes files from storage.`, { ok: "Delete All", danger: true }))) return;
   const loader = document.getElementById("loader");
@@ -337,12 +344,37 @@ document.getElementById("dtClear").onclick = () => {
   load();
 };
 
+// Machine filter — overrides global getDevice for this page
+function getCapDevice() {
+  return document.getElementById("machineFilter")?.value || "all";
+}
+
+// Populate machine filter dropdown
+async function loadMachines() {
+  try {
+    const devices = await fetch("/api/devices").then(r => r.json());
+    const sel = document.getElementById("machineFilter");
+    if (!sel || !Array.isArray(devices)) return;
+    const cur = sel.value;
+    sel.innerHTML = '<option value="all">All machines</option>';
+    devices.forEach(d => {
+      const opt = document.createElement("option");
+      opt.value = d.id;
+      opt.textContent = d.name || d.id;
+      sel.appendChild(opt);
+    });
+    if (cur && cur !== "all") sel.value = cur;
+  } catch {}
+}
+
+document.getElementById("machineFilter").onchange = () => { galShown = GAL_PAGE; selSet.clear(); load(); };
+
 async function load() {
   const loader = document.getElementById("loader");
   if (loader) loader.style.display = "flex";
   document.getElementById("gallery").innerHTML = "";
   try {
-    const dev = getDevice();
+    const dev = getCapDevice();
     const qs = dev === "all" ? "" : `&device=${encodeURIComponent(dev)}`;
     const events = await fetch(`/api/events?type=screenshot&limit=500${qs}${dateParams()}`).then(r => r.json());
     renderGallery(events);
@@ -352,6 +384,8 @@ async function load() {
     if (loader) loader.style.display = "none";
   }
 }
+
+loadMachines();
 load();
 setInterval(load, window.__refreshMs || 1800000);
 </script>
