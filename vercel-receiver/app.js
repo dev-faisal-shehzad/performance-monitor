@@ -246,9 +246,9 @@ export function createApp() {
 
   app.delete("/api/events", express.json(), async (req, res) => {
     try {
-      const { uuids, all, device } = req.body || {};
+      const { uuids, all, device, type } = req.body || {};
       if (all) {
-        await deleteAllEvents({ device });
+        await deleteAllEvents({ device, type });
         return res.json({ ok: true, all: true });
       }
       if (!Array.isArray(uuids) || !uuids.length) return res.status(400).json({ ok: false, error: "uuids or all required" });

@@ -240,41 +240,45 @@ export async function deleteEvents(uuids) {
   await supabase().from("events").delete().in("uuid", uuids);
 }
 
-export async function deleteAllEvents({ device } = {}) {
+export async function deleteAllEvents({ device, type } = {}) {
   const sb = supabase();
-  // Delete ALL assets from storage for this device (or all devices)
-  // — covers both assets-table rows AND orphan files in storage.
-  let aq = sb.from("assets").select("storage_path");
-  if (device && device !== "all") aq = aq.eq("device_id", device);
-  const { data: assets } = await aq;
-  const paths = (assets || []).map(a => a.storage_path).filter(Boolean);
-  if (paths.length) await sb.storage.from(BUCKET).remove(paths).catch(() => {});
+  const screenshots = !type || type === "screenshot";
 
-  // Also purge orphan storage files by listing device folders
-  const { data: folders } = await sb.storage.from(BUCKET).list("").catch(() => ({ data: null }));
-  if (folders) {
-    const targetFolders = device && device !== "all"
-      ? folders.filter(f => f.id === null && f.name === device)
-      : folders.filter(f => f.id === null);
-    for (const folder of targetFolders) {
-      let more = true; let offset = 0;
-      while (more) {
-        const { data: files } = await sb.storage.from(BUCKET).list(folder.name, { limit: 1000, offset }).catch(() => ({ data: null }));
-        if (!files?.length) { more = false; break; }
-        const filePaths = files.map(f => `${folder.name}/${f.name}`);
-        await sb.storage.from(BUCKET).remove(filePaths).catch(() => {});
-        offset += files.length;
-        if (files.length < 1000) more = false;
+  if (screenshots) {
+    // Delete ALL screenshot assets from storage — covers assets-table rows AND orphan files
+    let aq = sb.from("assets").select("storage_path, device_id");
+    if (device && device !== "all") aq = aq.eq("device_id", device);
+    const { data: assets } = await aq;
+    const paths = (assets || []).map(a => a.storage_path).filter(Boolean);
+    if (paths.length) await sb.storage.from(BUCKET).remove(paths).catch(() => {});
+
+    // Purge orphan storage files by listing device folders in bucket
+    const { data: folders } = await sb.storage.from(BUCKET).list("").catch(() => ({ data: null }));
+    if (folders) {
+      const targetFolders = device && device !== "all"
+        ? folders.filter(f => f.id === null && f.name === device)
+        : folders.filter(f => f.id === null);
+      for (const folder of targetFolders) {
+        let more = true; let offset = 0;
+        while (more) {
+          const { data: files } = await sb.storage.from(BUCKET).list(folder.name, { limit: 1000, offset }).catch(() => ({ data: null }));
+          if (!files?.length) { more = false; break; }
+          const filePaths = files.map(f => `${folder.name}/${f.name}`);
+          await sb.storage.from(BUCKET).remove(filePaths).catch(() => {});
+          offset += files.length;
+          if (files.length < 1000) more = false;
+        }
       }
     }
-  }
 
-  let assetDel = sb.from("assets").delete().neq("uuid", "");
-  if (device && device !== "all") assetDel = assetDel.eq("device_id", device);
-  await assetDel;
+    let assetDel = sb.from("assets").delete().neq("uuid", "");
+    if (device && device !== "all") assetDel = assetDel.eq("device_id", device);
+    await assetDel;
+  }
 
   let del = sb.from("events").delete().neq("uuid", "");
   if (device && device !== "all") del = del.eq("device_id", device);
+  if (type) del = del.eq("type", type);
   await del;
 }
 

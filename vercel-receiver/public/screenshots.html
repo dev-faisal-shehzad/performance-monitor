@@ -61,6 +61,7 @@
       <button class="pgbtn" id="dtClear" type="button" style="font-size:12px;padding:3px 10px">Clear</button>
     </div>
     <button class="pgbtn" id="selAllBtn" type="button">Select all</button>
+    <button class="pgbtn" id="delAllBtn" type="button" style="color:var(--high);border-color:var(--high)">✕ Delete All</button>
     <div class="sel-toolbar" id="selToolbar" style="display:none;align-items:center;gap:8px">
       <span class="hint" id="selCount"></span>
       <button class="pgbtn" id="dlSelBtn" type="button">⬇ Download</button>
@@ -172,6 +173,28 @@ document.getElementById("selAllBtn").onclick = () => {
   shotList.slice(0, galShown).forEach(e => selSet.add(e.asset_uuid)); updateSelUI();
 };
 document.getElementById("clearSelBtn").onclick = () => { selSet.clear(); updateSelUI(); };
+
+document.getElementById("delAllBtn").onclick = async () => {
+  const dev = getDevice();
+  const label = dev && dev !== "all" ? `all Cap screenshots for this machine` : `ALL Cap screenshots for ALL machines`;
+  if (!(await uiConfirm(`Delete ${label}? This also removes files from storage.`, { ok: "Delete All", danger: true }))) return;
+  const loader = document.getElementById("loader");
+  if (loader) loader.style.display = "flex";
+  try {
+    await fetch("/api/events", {
+      method: "DELETE",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ all: true, type: "screenshot", device: dev || "all" }),
+    });
+    shotList.length = 0; galShown = 0; selSet.clear();
+    document.getElementById("gallery").innerHTML = "";
+    updateSelUI();
+    renderGalMore();
+    document.querySelector(".total")?.remove();
+  } finally {
+    if (loader) loader.style.display = "none";
+  }
+};
 
 document.getElementById("dlSelBtn").onclick = async () => {
   const uuids = [...selSet];
