@@ -82,6 +82,14 @@ export class Repository {
       .run(cutoff).changes;
   }
 
+  // Remove activity/system events that will never be synced (storeEvents=false).
+  // Keeps screenshot and typed_message events (they do get synced).
+  pruneNeverSync() {
+    return this.db
+      .prepare(`DELETE FROM events WHERE type NOT IN ('screenshot','typed_message') AND synced_at IS NULL`)
+      .run().changes;
+  }
+
   // --- assets (files captured to disk, e.g. screenshots) ---
 
   // Records the on-disk file as an asset AND a matching `screenshot` event,

@@ -32,6 +32,9 @@ export class SyncClient {
       this.repo.setState("last_sync_at", new Date().toISOString());
       this.repo.setState("last_error", "");
       const prunedEvents = this.repo.pruneSynced(this.config.retention.keepSyncedDays);
+      // When storeEvents is off, activity/system events will never be synced —
+      // purge them so they don't pile up indefinitely in the local DB.
+      if (!storeEvents) this.repo.pruneNeverSync();
       const prunedAssets = this._pruneAssetFiles();
 
       this.log.info(
